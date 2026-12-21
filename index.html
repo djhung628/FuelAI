@@ -1,0 +1,2575 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="FuelAI">
+    <meta name="application-name" content="FuelAI">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0b0b0b">
+    <title>FuelAI</title>
+    <style>
+        /* ==================== 設計系統變數與基礎重置 ==================== */
+        :root {
+            --bg-outer: #0b0b0b;
+            --bg-app: #121212;
+            --bg-surface: #18181b;
+            --bg-surface-alpha: rgba(24, 24, 27, 0.94);
+            --bg-input: #27272a;
+            --border-subtle: rgba(63, 63, 70, 0.55);
+            --border-strong: rgba(82, 82, 91, 0.85);
+            --text-primary: #f4f4f5;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --emerald: #10b981;
+            --emerald-dark: #059669;
+            --emerald-bg: rgba(16, 185, 129, 0.14);
+            --emerald-border: rgba(16, 185, 129, 0.35);
+            --red: #dc2626;
+            --red-hover: #ef4444;
+            --amber: #f59e0b;
+            --amber-bg: rgba(245, 158, 11, 0.14);
+            --amber-border: rgba(245, 158, 11, 0.35);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-pill: 9999px;
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: none;
+            background-color: var(--bg-outer);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Segoe UI", Roboto, sans-serif;
+            -webkit-text-size-adjust: 100%;
+            touch-action: manipulation;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 背景環境光暈 */
+        .ambient-glow {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(72px);
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.18;
+        }
+        .glow-top {
+            top: -60px;
+            left: 15%;
+            width: 280px;
+            height: 280px;
+            background: var(--emerald);
+        }
+        .glow-bottom {
+            bottom: -60px;
+            right: 15%;
+            width: 280px;
+            height: 280px;
+            background: var(--red);
+        }
+
+        /* ==================== 主容器（手機滿版 / 桌面置中機框） ==================== */
+        #app-container {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            height: 100%;
+            max-height: 100dvh;
+            background: var(--bg-app);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        @media (min-width: 520px) {
+            #app-container {
+                max-width: 460px;
+                height: min(860px, 94dvh);
+                border-radius: 36px;
+                border: 1px solid #27272a;
+                box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+            }
+        }
+
+        /* 隱藏滾動條但保持流暢滑動 */
+        .scroll-area {
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .scroll-area::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* ==================== 頂部導覽列 ==================== */
+        .app-header {
+            flex: 0 0 auto;
+            background: rgba(24, 24, 27, 0.94);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid #27272a;
+            padding: calc(10px + var(--safe-top)) 14px 10px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .brand-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .brand-logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #10b981, #047857);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+            color: #fff;
+        }
+
+        .brand-text {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .brand-title {
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--text-muted);
+        }
+        .status-dot.online { background: var(--emerald); }
+        .status-dot.offline { background: var(--amber); }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .icon-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #27272a;
+            border: 1px solid #3f3f46;
+            color: var(--text-primary);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
+        }
+        .icon-btn:active { transform: scale(0.94); }
+        .icon-btn:hover { background: #3f3f46; }
+
+        .bt-btn {
+            height: 36px;
+            padding: 0 12px;
+            border-radius: var(--radius-pill);
+            background: #27272a;
+            border: 1px solid #3f3f46;
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+        .bt-btn:active { transform: scale(0.96); }
+        .bt-btn.connected {
+            background: var(--emerald-bg);
+            border-color: var(--emerald-border);
+            color: #6ee7b7;
+        }
+        .bt-btn svg { color: var(--emerald); }
+
+        /* ==================== 主內容區 ==================== */
+        #main-content {
+            flex: 1 1 0;
+            min-height: 0;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .tab-view {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+            gap: 10px;
+        }
+        .tab-view.hidden { display: none !important; }
+
+        /* 卡片元件 */
+        .card {
+            background: var(--bg-surface-alpha);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .card-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 9px;
+            border-radius: var(--radius-pill);
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .badge-emerald {
+            background: var(--emerald-bg);
+            border: 1px solid var(--emerald-border);
+            color: #6ee7b7;
+        }
+        .badge-amber {
+            background: var(--amber-bg);
+            border: 1px solid var(--amber-border);
+            color: #fcd34d;
+        }
+        .badge-neutral {
+            background: #27272a;
+            border: 1px solid #3f3f46;
+            color: var(--text-secondary);
+        }
+
+        /* 摺疊式地盤/車牌資料列 */
+        .job-info-bar {
+            background: rgba(24, 24, 27, 0.75);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .job-info-toggle {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 9px 12px;
+            font-size: 11px;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+        .job-info-summary {
+            color: #e4e4e7;
+            font-weight: 700;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 75%;
+        }
+        .job-info-fields {
+            padding: 0 12px 10px 12px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .job-info-fields.hidden { display: none; }
+
+        /* 快捷機型按鈕 */
+        .section-label {
+            display: block;
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-secondary);
+            margin-bottom: 5px;
+            letter-spacing: 0.03em;
+        }
+
+        .preset-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .preset-btn {
+            height: 36px;
+            background: #3f3f46;
+            border: 1px solid #52525b;
+            border-radius: var(--radius-md);
+            color: #fff;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
+        }
+        .preset-btn:hover { background: #52525b; }
+        .preset-btn:active { transform: scale(0.96); background: var(--emerald-dark); }
+
+        /* 表單輸入框 */
+        .form-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .field-input, .field-select {
+            width: 100%;
+            min-height: 44px;
+            padding: 10px 12px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-md);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 700;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .field-input.compact {
+            min-height: 38px;
+            padding: 7px 10px;
+            font-size: 12px;
+        }
+        .field-input::placeholder {
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+        .field-input:focus, .field-select:focus {
+            border-color: var(--emerald);
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28);
+            background: #18181b;
+        }
+        .field-input.has-unit { padding-right: 30px; }
+
+        .input-unit {
+            position: absolute;
+            right: 11px;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--emerald);
+            pointer-events: none;
+        }
+
+        .hint-text {
+            font-size: 10px;
+            color: var(--text-secondary);
+            margin-top: 6px;
+            line-height: 1.35;
+        }
+
+        /* 按鈕系統 */
+        .btn {
+            min-height: 44px;
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            font-size: 13px;
+            font-weight: 800;
+            border: 1px solid transparent;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.15s;
+            width: 100%;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn-primary {
+            background: var(--emerald-dark);
+            border-color: var(--emerald);
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
+        }
+        .btn-primary:hover { background: var(--emerald); }
+
+        .btn-secondary {
+            background: #27272a;
+            border-color: #3f3f46;
+            color: #e4e4e7;
+        }
+        .btn-secondary:hover { background: #3f3f46; }
+
+        .btn-danger {
+            background: var(--red);
+            border-color: #ef4444;
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(220, 38, 38, 0.25);
+        }
+        .btn-danger:hover { background: var(--red-hover); }
+
+        .btn-sm {
+            min-height: 30px;
+            padding: 4px 10px;
+            font-size: 11px;
+            border-radius: var(--radius-sm);
+            width: auto;
+        }
+
+        .action-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        /* 列表項目 */
+        .live-card {
+            flex: 1 1 0;
+            min-height: 110px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .list-container {
+            flex: 1 1 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .record-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #121212;
+            border: 1px solid #27272a;
+            border-radius: var(--radius-md);
+            padding: 9px 11px;
+            font-size: 12px;
+        }
+        .record-id {
+            font-weight: 700;
+            color: #fff;
+            width: 40%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .record-idx {
+            color: var(--text-muted);
+            font-size: 10px;
+            margin-right: 5px;
+        }
+        .record-liters {
+            font-weight: 800;
+            color: var(--emerald);
+            width: 28%;
+            text-align: center;
+        }
+        .record-cum {
+            font-size: 11px;
+            color: var(--text-secondary);
+            width: 32%;
+            text-align: right;
+        }
+
+        .empty-state {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            padding: 20px 10px;
+            text-align: center;
+            gap: 6px;
+            font-size: 12px;
+        }
+
+        /* Tab 2: 歷史訂單卡片 */
+        .split-section {
+            flex: 1 1 0;
+            min-height: 0;
+            background: rgba(24, 24, 27, 0.7);
+            border: 1px solid #27272a;
+            border-radius: var(--radius-lg);
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .order-card {
+            background: #18181b;
+            border: 1px solid #3f3f46;
+            border-radius: var(--radius-md);
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .order-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 6px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #27272a;
+        }
+
+        .order-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .order-date {
+            font-size: 11px;
+            font-weight: 700;
+            color: #e4e4e7;
+        }
+
+        .order-site {
+            font-size: 10px;
+            color: var(--text-secondary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .order-actions {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .order-summary-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--emerald);
+        }
+
+        .order-items-mini {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+        .order-item-line {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* ==================== Tab 3: 打印小票預覽 ==================== */
+        .print-controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .mini-select {
+            height: 32px;
+            padding: 0 8px;
+            background: #27272a;
+            border: 1px solid #3f3f46;
+            border-radius: var(--radius-sm);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            outline: none;
+        }
+
+        .pager-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: var(--radius-sm);
+            background: #27272a;
+            border: 1px solid #3f3f46;
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .pager-btn:active { background: #3f3f46; }
+
+        .preview-stage {
+            flex: 1 1 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 0;
+            gap: 8px;
+        }
+
+        .label-preview-card {
+            width: 100%;
+            max-width: 320px;
+            aspect-ratio: 60 / 40;
+            background: #ffffff;
+            color: #0f172a;
+            border-radius: 8px;
+            border: 1px dashed #71717a;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+        .label-preview-card.size-55x40 {
+            aspect-ratio: 55 / 40;
+            max-width: 295px;
+        }
+
+        .receipt-header-info {
+            font-size: 9px;
+            font-weight: 700;
+            color: #0f172a;
+            border-bottom: 1.5px solid #0f172a;
+            padding-bottom: 2px;
+            margin-bottom: 3px;
+            display: flex;
+            justify-content: space-between;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .receipt-columns {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: 10px;
+            flex: 1;
+            align-content: start;
+        }
+        .receipt-columns.single {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .receipt-col { min-width: 0; }
+
+        .receipt-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 4px;
+            padding: 1.5px 0;
+            border-bottom: 1px solid #cbd5e1;
+            font-size: 9.5px;
+            line-height: 1.25;
+            font-weight: 600;
+        }
+        .receipt-columns.single .receipt-row {
+            font-size: 11px;
+            padding: 2px 0;
+        }
+        .receipt-row.heading {
+            font-weight: 800;
+            border-bottom: 1.5px solid #0f172a;
+        }
+        .receipt-row > span:first-child {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .receipt-row > span:last-child {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+
+        .receipt-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-top: 4px;
+            padding-top: 3px;
+            border-top: 1.5px solid #0f172a;
+            font-size: 8.5px;
+            line-height: 1.25;
+            font-weight: 700;
+        }
+
+        /* ==================== 底部導覽列 ==================== */
+        .bottom-nav {
+            flex: 0 0 auto;
+            background: rgba(24, 24, 27, 0.96);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-top: 1px solid #27272a;
+            padding: 8px 16px calc(8px + var(--safe-bottom)) 16px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 4px 0;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 700;
+            transition: color 0.15s;
+        }
+        .nav-btn.active { color: var(--emerald); }
+
+        /* ==================== 彈窗系統 (Alert / Confirm / Settings) ==================== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 16px;
+        }
+        .modal-backdrop.hidden { display: none !important; }
+
+        .modal-box {
+            width: 100%;
+            max-width: 360px;
+            max-height: 88dvh;
+            background: #18181b;
+            border: 1px solid #3f3f46;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+        }
+
+        .modal-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--emerald-bg);
+            border: 1px solid var(--emerald-border);
+            color: var(--emerald);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+        }
+
+        .modal-title {
+            font-size: 15px;
+            font-weight: 800;
+            color: #fff;
+            text-align: center;
+        }
+
+        .modal-msg {
+            font-size: 13px;
+            color: #d4d4d8;
+            text-align: center;
+            line-height: 1.5;
+            white-space: pre-line;
+        }
+
+        .settings-section {
+            background: #121212;
+            border: 1px solid #27272a;
+            border-radius: var(--radius-md);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .settings-section-title {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--emerald);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            font-size: 12px;
+            color: #e4e4e7;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="ambient-glow glow-top"></div>
+    <div class="ambient-glow glow-bottom"></div>
+
+    <div id="app-container">
+        <!-- 頂部導覽列 -->
+        <header class="app-header">
+            <div class="brand-group">
+                <div class="brand-logo" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 22h12"/>
+                        <path d="M4 9h10"/>
+                        <path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/>
+                        <path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <h1 class="brand-title">FuelAI</h1>
+                    <div class="status-pill" id="network-status-pill">
+                        <span class="status-dot offline" id="network-dot"></span>
+                        <span id="network-text">離線模式</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <button class="icon-btn" onclick="openSettingsModal()" title="系統設定與同步" aria-label="系統設定">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                    </svg>
+                </button>
+                <button class="bt-btn" id="bt-connect-btn" onclick="connectPrinter()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/>
+                    </svg>
+                    <span id="printer-status">連接打印機</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 主內容區 -->
+        <main id="main-content">
+            <!-- ==================== 分頁 1：入油作業 ==================== -->
+            <section id="view-operation" class="tab-view">
+                <!-- 可摺疊地盤/車牌資料 -->
+                <div class="job-info-bar">
+                    <button type="button" class="job-info-toggle" onclick="toggleJobInfo()">
+                        <span class="job-info-summary" id="job-info-summary">地盤 / 車牌（選填，點擊填寫）</span>
+                        <svg id="job-info-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"/>
+                        </svg>
+                    </button>
+                    <div id="job-info-fields" class="job-info-fields hidden">
+                        <input type="text" id="op-site-name" class="field-input compact" placeholder="地盤 / 客戶名稱" oninput="updateJobInfo()">
+                        <input type="text" id="op-vehicle-plate" class="field-input compact" placeholder="油車車牌 / 司機" oninput="this.value=this.value.toUpperCase(); updateJobInfo()">
+                    </div>
+                </div>
+
+                <!-- 登記卡片 -->
+                <div class="card" style="flex-shrink: 0;">
+                    <div class="card-header">
+                        <div class="card-title">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="10"/>
+                                <path d="M12 6v6l4 2"/>
+                            </svg>
+                            入油作業登記
+                        </div>
+                        <span id="step-badge" class="badge badge-emerald">第 1 部機械</span>
+                    </div>
+
+                    <span class="section-label">快捷選擇機型</span>
+                    <div class="preset-grid">
+                        <button type="button" class="preset-btn" onclick="quickSelectId('發電機')">發電機</button>
+                        <button type="button" class="preset-btn" onclick="quickSelectId('雞頭')">雞頭</button>
+                        <button type="button" class="preset-btn" onclick="quickSelectId('風機')">風機</button>
+                        <button type="button" class="preset-btn" onclick="quickSelectId('吊機')">吊機</button>
+                        <button type="button" class="preset-btn" onclick="quickSelectId('炮機')">炮機</button>
+                        <button type="button" class="preset-btn" onclick="quickSelectId('油桶')">油桶</button>
+                    </div>
+
+                    <div class="form-grid-2">
+                        <div class="input-group">
+                            <label class="section-label" for="op-machine-id">機身編號</label>
+                            <input type="text" id="op-machine-id" class="field-input" placeholder="例如：發電機01" autocomplete="off" oninput="this.value=this.value.toUpperCase()">
+                        </div>
+                        <div class="input-group">
+                            <label class="section-label" id="input-label-text" for="op-amount">實際入油量 (L)</label>
+                            <div class="input-wrap">
+                                <input type="number" id="op-amount" class="field-input has-unit" inputmode="decimal" step="0.1" placeholder="實際入油量">
+                                <span class="input-unit">L</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="hint-text" id="input-hint">首部機輸入實際入油量，第二部起輸入油錶累計總數（自動扣減）</p>
+
+                    <div class="action-row">
+                        <button type="button" class="btn btn-secondary" onclick="undoLastMachine()">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 7v6h6"/>
+                                <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+                            </svg>
+                            上一步
+                        </button>
+                        <button type="button" class="btn btn-primary" onclick="nextMachine()">
+                            下一部機
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="5" y1="12" x2="19" y2="12"/>
+                                <polyline points="12 5 19 12 12 19"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <button type="button" class="btn btn-danger" style="margin-top: 8px;" onclick="confirmFinishDelivery()">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+                            <line x1="4" y1="22" x2="4" y2="15"/>
+                        </svg>
+                        完成入油 (換下一個客戶)
+                    </button>
+                </div>
+
+                <!-- 本次交貨即時清單 -->
+                <div class="card live-card">
+                    <div class="card-header" style="margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid #27272a;">
+                        <span class="card-title" style="font-size: 12px;">本次交貨批次記錄</span>
+                        <div style="display:flex; gap:6px; align-items:center;">
+                            <span id="record-count" class="badge badge-neutral">0 部</span>
+                            <span id="record-total-liters" class="badge badge-emerald">總計 0 L</span>
+                        </div>
+                    </div>
+                    <div id="live-records" class="list-container scroll-area"></div>
+                </div>
+            </section>
+
+            <!-- ==================== 分頁 2：記錄清單 ==================== -->
+            <section id="view-records" class="tab-view hidden">
+                <!-- 目前交貨清單 -->
+                <div class="split-section" style="flex: 0.75 1 0;">
+                    <div class="card-header" style="margin-bottom: 8px;">
+                        <span class="card-title" style="font-size: 12px; color: var(--emerald);">目前交貨清單</span>
+                        <button type="button" class="btn btn-secondary btn-sm" style="color:#f87171;" onclick="clearCurrentBatch()">清空目前</button>
+                    </div>
+                    <div id="history-list" class="list-container scroll-area"></div>
+                </div>
+
+                <!-- 歷史完結訂單 -->
+                <div class="split-section" style="flex: 1.25 1 0;">
+                    <div class="card-header" style="margin-bottom: 8px;">
+                        <span class="card-title" style="font-size: 12px;">歷史完結訂單</span>
+                        <div style="display:flex; gap:6px;">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="exportCsvReport()">匯出 CSV</button>
+                            <button type="button" class="btn btn-secondary btn-sm" style="color:#f87171;" onclick="clearAllOrders()">清空歷史</button>
+                        </div>
+                    </div>
+                    <div id="past-orders-list" class="list-container scroll-area"></div>
+                </div>
+            </section>
+
+            <!-- ==================== 分頁 3：打印小票 ==================== -->
+            <section id="view-print" class="tab-view hidden">
+                <div class="card" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-height: 0;">
+                    <!-- 列印控制列 -->
+                    <div class="print-controls">
+                        <div class="control-group">
+                            <select id="label-size-select" class="mini-select" onchange="changeLabelSize(this.value)">
+                                <option value="60x40">60×40 mm</option>
+                                <option value="55x40">55×40 mm</option>
+                            </select>
+                            <select id="print-copies-select" class="mini-select">
+                                <option value="1">1 份</option>
+                                <option value="2">2 份</option>
+                                <option value="3">3 份</option>
+                            </select>
+                        </div>
+
+                        <div class="control-group">
+                            <button type="button" class="pager-btn" onclick="prevPagePreview()" aria-label="上一頁">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                            </button>
+                            <span id="page-indicator" style="font-size:12px; font-weight:800; color:var(--emerald); min-width:34px; text-align:center;">0/0</span>
+                            <button type="button" class="pager-btn" onclick="nextPagePreview()" aria-label="下一頁">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 標籤預覽區 -->
+                    <div class="preview-stage">
+                        <div id="print-source-badge" class="badge badge-neutral hidden"></div>
+                        <div id="receipt-preview" class="label-preview-card"></div>
+                    </div>
+
+                    <!-- 列印與匯出按鈕 -->
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <button type="button" id="btn-print-ble" class="btn btn-primary" onclick="printReceipt()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 6 2 18 2 18 9"/>
+                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                                <rect x="6" y="14" width="12" height="8"/>
+                            </svg>
+                            <span id="btn-print-text">藍牙直接列印 (精臣 B3S)</span>
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="downloadReceiptPng()">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            下載標籤圖片 (PNG)
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 底部導覽列 -->
+        <nav class="bottom-nav">
+            <button type="button" id="nav-operation" class="nav-btn active" onclick="switchTab('operation')">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 22h12"/><path d="M4 9h10"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/>
+                    <path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/>
+                </svg>
+                <span>入油作業</span>
+            </button>
+            <button type="button" id="nav-records" class="nav-btn" onclick="switchTab('records')">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+                    <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+                </svg>
+                <span>記錄清單</span>
+            </button>
+            <button type="button" id="nav-print" class="nav-btn" onclick="switchTab('print')">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 6 2 18 2 18 9"/>
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                    <rect x="6" y="14" width="12" height="8"/>
+                </svg>
+                <span>打印小票</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- 通用提示 / 確認彈窗 -->
+    <div id="modal-dialog" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-box" id="modal-content"></div>
+    </div>
+
+    <!-- 系統設定與未來聯網同步彈窗 -->
+    <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-box">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h2 class="modal-title" style="text-align:left;">系統設定與數據管理</h2>
+                <button type="button" class="icon-btn" style="width:32px; height:32px;" onclick="closeSettingsModal()" aria-label="關閉">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <!-- 打印機微調 -->
+            <div class="settings-section">
+                <div class="settings-section-title">精臣 B3S 打印機微調</div>
+                <div class="setting-row">
+                    <span>B3S 協議模式</span>
+                    <select id="set-protocol-mode" class="mini-select" onchange="saveSettingsFromUI()">
+                        <option value="auto">自動偵測 (推薦)</option>
+                        <option value="B1">新版 B3S (B1 協議 / ID 262)</option>
+                        <option value="D110">舊版 B3S (D110 協議 / ID 256)</option>
+                    </select>
+                </div>
+                <p class="hint-text" id="set-printer-model-info" style="margin-top:-4px;">尚未連線打印機（連線時將自動讀取 Model ID）</p>
+                <div class="setting-row">
+                    <span>列印濃度 (1 淡 ~ 5 深)</span>
+                    <select id="set-density" class="mini-select" onchange="saveSettingsFromUI()">
+                        <option value="1">1 (最淡)</option>
+                        <option value="2">2 (較淡)</option>
+                        <option value="3">3 (標準)</option>
+                        <option value="4">4 (較深)</option>
+                        <option value="5">5 (最深)</option>
+                    </select>
+                </div>
+                <div class="setting-row">
+                    <span>水平偏移 (-20 ~ +20 點)</span>
+                    <input type="number" id="set-offset-x" class="mini-select" style="width:74px; text-align:center;" min="-20" max="20" value="0" onchange="saveSettingsFromUI()">
+                </div>
+                <div class="setting-row">
+                    <span>垂直偏移 (-20 ~ +20 點)</span>
+                    <input type="number" id="set-offset-y" class="mini-select" style="width:74px; text-align:center;" min="-20" max="20" value="0" onchange="saveSettingsFromUI()">
+                </div>
+            </div>
+
+            <!-- 離線備份與匯出 -->
+            <div class="settings-section">
+                <div class="settings-section-title">離線數據備份</div>
+                <div class="form-grid-2">
+                    <button type="button" class="btn btn-secondary btn-sm" style="width:100%;" onclick="exportJsonBackup()">匯出 JSON 備份</button>
+                    <button type="button" class="btn btn-secondary btn-sm" style="width:100%;" onclick="document.getElementById('import-json-input').click()">匯入 JSON 還原</button>
+                </div>
+                <input type="file" id="import-json-input" accept="application/json" class="hidden" onchange="importJsonBackup(event)">
+                <button type="button" class="btn btn-secondary btn-sm" style="width:100%;" onclick="exportCsvReport()">匯出 Excel 報表 (CSV)</button>
+            </div>
+
+            <!-- 日後聯網公司系統同步介面 -->
+            <div class="settings-section">
+                <div class="settings-section-title">公司系統聯網同步（預留介面）</div>
+                <div class="input-group">
+                    <label class="section-label" for="set-api-url">公司系統 API 網址 (Webhook / ERP)</label>
+                    <input type="url" id="set-api-url" class="field-input compact" placeholder="例如：https://erp.company.com/api/diesel" onchange="saveSettingsFromUI()">
+                </div>
+                <div class="input-group">
+                    <label class="section-label" for="set-api-key">驗證金鑰 (API Key / Token)</label>
+                    <input type="password" id="set-api-key" class="field-input compact" placeholder="選填" onchange="saveSettingsFromUI()">
+                </div>
+                <button type="button" id="btn-sync-erp" class="btn btn-primary btn-sm" style="width:100%;" onclick="syncOrdersToCompany()">立即同步未上傳訂單</button>
+                <p class="hint-text" style="margin-top:0;">留空網址即保持純離線運作，所有訂單會安全保存在手機本機。</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 隱藏 Canvas 用於精臣 1bpp 點陣與 PNG 下載 -->
+    <canvas id="hidden-print-canvas" class="hidden"></canvas>
+
+    <script>
+        'use strict';
+
+        /* =========================================================================
+         * 1. DieselStore：離線資料儲存、整數精度運算與 ERP 結構管理
+         * ========================================================================= */
+        const DieselStore = (() => {
+            const STORAGE_KEY = 'diesel_delivery_v2';
+            const ITEMS_PER_PAGE = 14;
+
+            function defaultSettings() {
+                return {
+                    labelSize: '60x40',
+                    protocolMode: 'auto',
+                    density: 3,
+                    offsetX: 0,
+                    offsetY: 0,
+                    apiUrl: '',
+                    apiKey: ''
+                };
+            }
+
+            function emptyState() {
+                return {
+                    version: 2,
+                    jobInfo: { siteName: '', vehiclePlate: '' },
+                    current: [],
+                    orders: [],
+                    settings: defaultSettings()
+                };
+            }
+
+            function validateRows(rows) {
+                return Array.isArray(rows) && rows.every(r =>
+                    r &&
+                    typeof r.machineId === 'string' &&
+                    Number.isFinite(r.liters) && r.liters > 0 &&
+                    Number.isFinite(r.cumulativeTotal)
+                );
+            }
+
+            function validateState(s) {
+                if (!s || s.version !== 2 || !validateRows(s.current) || !Array.isArray(s.orders)) {
+                    throw new Error('本機記錄格式異常，請先匯出備份或聯絡管理員。');
+                }
+                const ordersOk = s.orders.every(o =>
+                    o && typeof o.orderId === 'string' && validateRows(o.records)
+                );
+                if (!ordersOk) {
+                    throw new Error('歷史訂單資料損毀，已停止自動覆寫以保護數據。');
+                }
+                if (!s.jobInfo) s.jobInfo = { siteName: '', vehiclePlate: '' };
+                s.settings = Object.assign(defaultSettings(), s.settings || {});
+                return s;
+            }
+
+            function load() {
+                let raw = null;
+                if (window.Native && typeof window.Native.loadState === 'function') {
+                    raw = window.Native.loadState();
+                } else {
+                    raw = localStorage.getItem(STORAGE_KEY);
+                }
+                if (!raw) return emptyState();
+                return validateState(JSON.parse(raw));
+            }
+
+            function save(nextState) {
+                validateState(nextState);
+                const serialized = JSON.stringify(nextState);
+                if (window.Native && typeof window.Native.saveState === 'function') {
+                    if (!window.Native.saveState(serialized)) {
+                        throw new Error('儲存失敗，請檢查手機剩餘空間。');
+                    }
+                } else {
+                    localStorage.setItem(STORAGE_KEY, serialized);
+                }
+                return nextState;
+            }
+
+            function generateOrderId(now = new Date()) {
+                const pad = n => String(n).padStart(2, '0');
+                const y = now.getFullYear();
+                const m = pad(now.getMonth() + 1);
+                const d = pad(now.getDate());
+                const hh = pad(now.getHours());
+                const mm = pad(now.getMinutes());
+                const ss = pad(now.getSeconds());
+                const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
+                return `ORD-${y}${m}${d}-${hh}${mm}${ss}-${rand}`;
+            }
+
+            function calcTotalLiters(records) {
+                const totalTicks = records.reduce((sum, r) => sum + Math.round(r.liters * 10), 0);
+                return totalTicks / 10;
+            }
+
+            function formatLiters(val) {
+                const num = Number(val);
+                return Number.isInteger(num) ? String(num) : num.toFixed(1);
+            }
+
+            function addMachine(state, rawMachineId, rawAmount) {
+                const machineId = String(rawMachineId || '').trim().toUpperCase();
+                if (!machineId || machineId.length > 40) {
+                    throw new Error('請輸入 1 至 40 字的機身編號。');
+                }
+                if (state.current.some(r => r.machineId.toUpperCase() === machineId)) {
+                    throw new Error(`機身編號「${machineId}」已在本次交貨記錄中。`);
+                }
+
+                const amountStr = String(rawAmount || '').trim();
+                if (!/^\d+(\.\d)?$/.test(amountStr)) {
+                    throw new Error('請輸入有效正數，最多保留一位小數。');
+                }
+
+                const ticks = Math.round(Number(amountStr) * 10);
+                if (!Number.isSafeInteger(ticks) || ticks <= 0) {
+                    throw new Error('入油量必須大於 0。');
+                }
+
+                const prevTicks = state.current.length
+                    ? Math.round(state.current[state.current.length - 1].cumulativeTotal * 10)
+                    : 0;
+
+                if (ticks <= prevTicks) {
+                    throw new Error(`油錶累計總數必須大於上一部總數 (${(prevTicks / 10).toFixed(1)} L)。`);
+                }
+
+                const now = new Date();
+                const newRecord = {
+                    id: Date.now(),
+                    machineId,
+                    liters: (ticks - prevTicks) / 10,
+                    cumulativeTotal: ticks / 10,
+                    timestamp: now.toLocaleTimeString('zh-Hant-HK', { hour: '2-digit', minute: '2-digit', hour12: false })
+                };
+
+                return {
+                    ...state,
+                    current: [...state.current, newRecord]
+                };
+            }
+
+            function archiveCurrentBatch(state) {
+                if (!state.current.length) {
+                    throw new Error('目前尚無任何入油記錄。');
+                }
+                const now = new Date();
+                const newOrder = {
+                    orderId: generateOrderId(now),
+                    createdAt: now.toISOString(),
+                    siteName: (state.jobInfo.siteName || '').trim(),
+                    vehiclePlate: (state.jobInfo.vehiclePlate || '').trim(),
+                    records: state.current.map(r => ({ ...r })),
+                    totalMachines: state.current.length,
+                    totalLiters: calcTotalLiters(state.current),
+                    synced: false,
+                    syncedAt: null
+                };
+
+                return {
+                    ...state,
+                    jobInfo: { siteName: '', vehiclePlate: state.jobInfo.vehiclePlate || '' },
+                    current: [],
+                    orders: [...state.orders, newOrder]
+                };
+            }
+
+            return {
+                ITEMS_PER_PAGE,
+                emptyState,
+                validateState,
+                load,
+                save,
+                calcTotalLiters,
+                formatLiters,
+                addMachine,
+                archiveCurrentBatch
+            };
+        })();
+
+        /* =========================================================================
+         * 2. NiimbotB3SDriver：嚴格對齊 niimbluelib / NIIMBOT Wiki 協議
+         *    - 自動讀取 Model ID (0x40 0x08 -> 0x48) 辨識新版 B3S (B1) 與舊版 B3S (D110)
+         *    - 完整 RX 緩衝組包 (55 55 ... AA AA + XOR Checksum) 與錯誤碼 (0xDB) 解析
+         *    - 每頁單獨行完整工作階段 + PrintStatus (0xA3 -> 0xB3) 輪詢，防白紙及份數錯亂
+         * ========================================================================= */
+        const NiimbotB3SDriver = (() => {
+            const SERVICE_UUID = 'e7810a71-73ae-499d-8c15-faa9aef0c3f2';
+            const CHAR_UUID = 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f';
+
+            // 精臣新版 B1 協議機型 ID（含新版 B3S 262、B3S_P 272、B3S_A 275、B1、B31、B4）
+            const B1_PROTOCOL_IDS = new Set([262, 272, 275, 4096, 4098, 5632, 6656]);
+            // 精臣舊版 D110 協議機型 ID（含舊版 B3S 256/260、D110、D11）
+            const D110_PROTOCOL_IDS = new Set([256, 260, 512, 514, 2304, 2305]);
+
+            const PRINTER_ERROR_MAP = {
+                0x01: '機蓋未關好',
+                0x02: '缺紙或未偵測到標籤紙',
+                0x03: '打印機電量過低',
+                0x04: '電池異常',
+                0x05: '列印已手動停止',
+                0x06: '傳輸資料異常',
+                0x07: '打印頭過熱，請稍候再印',
+                0x08: '出紙異常（請重新裝紙）',
+                0x09: '打印機忙碌中',
+                0x0A: '未偵測到打印頭',
+                0x0B: '環境溫度過低',
+                0x0C: '打印頭未鎖緊',
+                0x0D: '未裝入碳帶',
+                0x13: '無法識別標籤紙',
+                0x1C: '請檢查標籤紙安裝位置'
+            };
+
+            let device = null;
+            let characteristic = null;
+            let rxBuffer = [];
+            let pendingWaiter = null;
+            let detectedInfo = { modelId: null, detectedProtocol: 'B1', deviceName: '' };
+
+            const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+            function isConnected() {
+                return Boolean(device && device.gatt && device.gatt.connected && characteristic);
+            }
+
+            function getDeviceInfo() {
+                return { ...detectedInfo };
+            }
+
+            function buildPacket(type, data = []) {
+                const payload = data instanceof Uint8Array ? Array.from(data) : data;
+                const len = payload.length;
+                let checksum = type ^ len;
+                for (let i = 0; i < len; i++) checksum ^= payload[i];
+                return new Uint8Array([0x55, 0x55, type, len, ...payload, checksum & 0xFF, 0xAA, 0xAA]);
+            }
+
+            // 從 BLE 串流緩衝中拆出完整且校驗通過的精臣封包
+            function extractFrames() {
+                const frames = [];
+                while (rxBuffer.length >= 7) {
+                    const headIdx = rxBuffer.findIndex((b, i) => b === 0x55 && rxBuffer[i + 1] === 0x55);
+                    if (headIdx === -1) {
+                        rxBuffer = rxBuffer.slice(-1);
+                        break;
+                    }
+                    if (headIdx > 0) {
+                        rxBuffer.splice(0, headIdx);
+                    }
+                    if (rxBuffer.length < 7) break;
+
+                    const cmd = rxBuffer[2];
+                    const len = rxBuffer[3];
+                    const totalLen = 2 + 1 + 1 + len + 1 + 2;
+                    if (rxBuffer.length < totalLen) break;
+
+                    const tail1 = rxBuffer[totalLen - 2];
+                    const tail2 = rxBuffer[totalLen - 1];
+                    if (tail1 !== 0xAA || tail2 !== 0xAA) {
+                        // 非有效封包，跳過 1 byte 重新同步標頭
+                        rxBuffer.shift();
+                        continue;
+                    }
+
+                    const data = rxBuffer.slice(4, 4 + len);
+                    const checksum = rxBuffer[4 + len];
+                    let calc = cmd ^ len;
+                    for (let i = 0; i < len; i++) calc ^= data[i];
+
+                    rxBuffer.splice(0, totalLen);
+                    if ((calc & 0xFF) === checksum) {
+                        frames.push({ cmd, data: new Uint8Array(data) });
+                    }
+                }
+                return frames;
+            }
+
+            function onNotification(event) {
+                const chunk = new Uint8Array(event.target.value.buffer);
+                for (let i = 0; i < chunk.length; i++) rxBuffer.push(chunk[i]);
+
+                const frames = extractFrames();
+                for (const frame of frames) {
+                    // 0xDB: In_PrintError (打印機主動上報故障)
+                    if (frame.cmd === 0xDB && pendingWaiter) {
+                        const errCode = frame.data.length ? frame.data[0] : 0;
+                        const errText = PRINTER_ERROR_MAP[errCode] || `打印機錯誤碼 0x${errCode.toString(16).toUpperCase()}`;
+                        const reject = pendingWaiter.reject;
+                        clearTimeout(pendingWaiter.timer);
+                        pendingWaiter = null;
+                        reject(new Error(errText));
+                        continue;
+                    }
+
+                    if (pendingWaiter && (pendingWaiter.expectedCmd === null || frame.cmd === pendingWaiter.expectedCmd)) {
+                        const resolve = pendingWaiter.resolve;
+                        clearTimeout(pendingWaiter.timer);
+                        pendingWaiter = null;
+                        resolve(frame);
+                    }
+                }
+            }
+
+            async function writeRawPacket(packet) {
+                if (!isConnected()) throw new Error('打印機未連線，請重新連接。');
+                if (typeof characteristic.writeValueWithoutResponse === 'function') {
+                    await characteristic.writeValueWithoutResponse(packet);
+                } else {
+                    await characteristic.writeValue(packet);
+                }
+            }
+
+            async function sendCmd(type, data = [], expectedRespCmd = null, timeoutMs = 2000) {
+                if (!isConnected()) throw new Error('打印機未連線，請重新連接。');
+                const packet = buildPacket(type, data);
+
+                if (expectedRespCmd === null) {
+                    await writeRawPacket(packet);
+                    return null;
+                }
+
+                // 清除殘留等待器
+                if (pendingWaiter) {
+                    clearTimeout(pendingWaiter.timer);
+                    pendingWaiter = null;
+                }
+
+                const respPromise = new Promise((resolve, reject) => {
+                    const timer = setTimeout(() => {
+                        if (pendingWaiter && pendingWaiter.resolve === resolve) {
+                            pendingWaiter = null;
+                            reject(new Error(`等待打印機回應逾時 (Cmd 0x${type.toString(16).toUpperCase()} -> 0x${expectedRespCmd.toString(16).toUpperCase()})`));
+                        }
+                    }, timeoutMs);
+                    pendingWaiter = { expectedCmd: expectedRespCmd, resolve, reject, timer };
+                });
+
+                await writeRawPacket(packet);
+                return await respPromise;
+            }
+
+            async function queryModelInfo() {
+                try {
+                    // 0x40 PrinterInfo, 0x08 = PrinterModelId -> 回應 0x48
+                    const resp = await sendCmd(0x40, [0x08], 0x48, 1800);
+                    if (resp && resp.data && resp.data.length > 0) {
+                        const modelId = resp.data.length === 1
+                            ? (resp.data[0] << 8)
+                            : ((resp.data[0] << 8) | resp.data[1]);
+
+                        let protocol = 'B1';
+                        if (D110_PROTOCOL_IDS.has(modelId)) protocol = 'D110';
+                        else if (B1_PROTOCOL_IDS.has(modelId)) protocol = 'B1';
+                        else if (modelId < 262) protocol = 'D110';
+
+                        detectedInfo.modelId = modelId;
+                        detectedInfo.detectedProtocol = protocol;
+                        return detectedInfo;
+                    }
+                } catch (e) {
+                    console.warn('讀取 Model ID 失敗，改用預設協議 B1:', e.message);
+                }
+                detectedInfo.modelId = null;
+                detectedInfo.detectedProtocol = 'B1';
+                return detectedInfo;
+            }
+
+            async function connect(onStatusChange) {
+                if (!navigator.bluetooth) {
+                    throw new Error('NO_WEB_BLUETOOTH');
+                }
+
+                onStatusChange('搜尋中...', false);
+                device = await navigator.bluetooth.requestDevice({
+                    acceptAllDevices: true,
+                    optionalServices: [SERVICE_UUID]
+                });
+
+                device.addEventListener('gattserverdisconnected', () => {
+                    characteristic = null;
+                    rxBuffer = [];
+                    if (pendingWaiter) {
+                        clearTimeout(pendingWaiter.timer);
+                        pendingWaiter = null;
+                    }
+                    onStatusChange('已斷線', false);
+                });
+
+                onStatusChange('連線中...', false);
+                rxBuffer = [];
+                const server = await device.gatt.connect();
+                const service = await server.getPrimaryService(SERVICE_UUID);
+                characteristic = await service.getCharacteristic(CHAR_UUID);
+
+                await characteristic.startNotifications();
+                characteristic.addEventListener('characteristicvaluechanged', onNotification);
+                await sleep(120);
+
+                // 自動讀取 Model ID 以判斷 B3S 新舊版協議
+                detectedInfo.deviceName = device.name || '精臣 B3S';
+                await queryModelInfo();
+
+                onStatusChange('已連線', true);
+                return getDeviceInfo();
+            }
+
+            async function waitForPageFinished(timeoutMs = 15000) {
+                const start = Date.now();
+                while (Date.now() - start < timeoutMs) {
+                    try {
+                        // 0xA3 PrintStatus -> 回應 0xB3: [pageIndex(u16), printProgress(u8), feedProgress(u8), ...]
+                        const resp = await sendCmd(0xA3, [0x01], 0xB3, 1200);
+                        if (resp && resp.data && resp.data.length >= 2) {
+                            const pageIndex = (resp.data[0] << 8) | resp.data[1];
+                            if (pageIndex >= 1) return true;
+                        }
+                    } catch (err) {
+                        // 若為打印機主動回報故障 (如缺紙/開蓋) 直接拋出
+                        if (!err.message.includes('逾時')) throw err;
+                    }
+                    await sleep(250);
+                }
+                throw new Error('等待列印完成逾時，請檢查打印機紙張狀態。');
+            }
+
+            async function printSinglePageJob(imageData, options = {}) {
+                const width = imageData.width;
+                const height = imageData.height;
+                const bytesPerRow = Math.ceil(width / 8);
+                const density = Math.max(1, Math.min(5, Number(options.density) || 3));
+                const requestedMode = options.protocolMode || 'auto';
+                const protocol = requestedMode === 'auto' ? detectedInfo.detectedProtocol : requestedMode;
+
+                // Split mode 三段黑點計數寬度（依位元組平均分成 3 段）
+                const chunkBytes = Math.ceil(bytesPerRow / 3);
+
+                try {
+                    // 1. 設定濃度 (0x21 -> 0x31) 與間隙紙類型 (0x23 -> 0x33)
+                    await sendCmd(0x21, [density], 0x31);
+                    await sendCmd(0x23, [0x01], 0x33);
+
+                    if (protocol === 'D110') {
+                        // ---------- 舊版 B3S (D110 協議，Model ID 256 / 260) ----------
+                        // PrintStart (0x01, 1 byte) -> 0x02
+                        await sendCmd(0x01, [0x01], 0x02);
+                        // 關鍵：舊版每次 PageStart 前必須送 PrintClear (0x20) 清空緩衝
+                        await sendCmd(0x20, [0x01], 0x30);
+                        // PageStart (0x03) -> 0x04
+                        await sendCmd(0x03, [0x01], 0x04);
+                        // SetPageSize (0x13, 4 bytes: rows_u16, cols_u16) -> 0x14
+                        await sendCmd(0x13, [
+                            (height >> 8) & 0xFF, height & 0xFF,
+                            (width >> 8) & 0xFF, width & 0xFF
+                        ], 0x14);
+                        // PrintQuantity (0x15, 2 bytes: qty_u16 = 1) -> 0x16
+                        await sendCmd(0x15, [0x00, 0x01], 0x16);
+                    } else {
+                        // ---------- 新版 B3S (B1 協議，Model ID 262 / 272 / 275) ----------
+                        // PrintStart (0x01, 7 bytes: totalPages=1, 4x 0x00, pageColor=0x00 單色紙) -> 0x02
+                        await sendCmd(0x01, [0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00], 0x02);
+                        // PageStart (0x03) -> 0x04
+                        await sendCmd(0x03, [0x01], 0x04);
+                        // SetPageSize (0x13, 6 bytes: rows_u16, cols_u16, copies=1) -> 0x14（新版唔送 0x15）
+                        await sendCmd(0x13, [
+                            (height >> 8) & 0xFF, height & 0xFF,
+                            (width >> 8) & 0xFF, width & 0xFF,
+                            0x00, 0x01
+                        ], 0x14);
+                    }
+
+                    // 2. 逐行傳送 1bpp 點陣圖像（one-way 無需等 ACK）
+                    for (let y = 0; y < height; y++) {
+                        const rowBytes = new Uint8Array(bytesPerRow);
+                        let c1 = 0, c2 = 0, c3 = 0;
+
+                        for (let x = 0; x < width; x++) {
+                            const idx = (y * width + x) * 4;
+                            const lum = (imageData.data[idx] + imageData.data[idx + 1] + imageData.data[idx + 2]) / 3;
+                            if (lum < 140) {
+                                const byteIdx = x >> 3;
+                                rowBytes[byteIdx] |= (0x80 >> (x & 7));
+                                if (byteIdx < chunkBytes) c1++;
+                                else if (byteIdx < chunkBytes * 2) c2++;
+                                else c3++;
+                            }
+                        }
+
+                        if (c1 === 0 && c2 === 0 && c3 === 0) {
+                            await sendCmd(0x84, [(y >> 8) & 0xFF, y & 0xFF, 0x01], null);
+                        } else {
+                            const header = [
+                                (y >> 8) & 0xFF, y & 0xFF,
+                                Math.min(255, c1), Math.min(255, c2), Math.min(255, c3),
+                                0x01
+                            ];
+                            const payload = new Uint8Array(header.length + rowBytes.length);
+                            payload.set(header, 0);
+                            payload.set(rowBytes, header.length);
+                            await sendCmd(0x85, payload, null);
+                        }
+
+                        // 每 4 行稍微讓出緩衝，避免 iPhone Bluefy 掉包
+                        if ((y & 3) === 0) await sleep(6);
+                    }
+
+                    // 3. 結束本頁 (0xE3 -> 0xE4)，輪詢直到紙張實際印完 (0xA3 -> 0xB3)
+                    await sleep(60);
+                    await sendCmd(0xE3, [0x01], 0xE4);
+                    await waitForPageFinished(15000);
+
+                    // 4. 正式結束本次列印工作 (0xF3 -> 0xF4)
+                    await sendCmd(0xF3, [0x01], 0xF4);
+                    await sleep(250);
+                } catch (err) {
+                    // 發生異常時嘗試送 CancelPrint (0xDA) 釋放打印機狀態
+                    if (isConnected()) {
+                        await sendCmd(0xDA, [0x01], null).catch(() => {});
+                    }
+                    throw err;
+                }
+            }
+
+            return { isConnected, getDeviceInfo, connect, printSinglePageJob };
+        })();
+
+        /* =========================================================================
+         * 3. 應用程式狀態與介面控制
+         * ========================================================================= */
+        let appState = DieselStore.emptyState();
+        let storageCorrupted = false;
+        let currentTab = 'operation';
+        let activePrintContext = null; // null = 目前批次；物件 = 重印指定歷史訂單
+        let currentPreviewPage = 0;
+        let isPrinting = false;
+
+        function escapeHtml(val) {
+            return String(val).replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[ch]));
+        }
+
+        function formatDateTime(isoStr) {
+            const d = isoStr ? new Date(isoStr) : new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function dismissKeyboard() {
+            const el = document.activeElement;
+            if (el && typeof el.blur === 'function') el.blur();
+            if (window.Native && typeof window.Native.hideKeyboard === 'function') {
+                window.Native.hideKeyboard();
+            }
+        }
+
+        function commitState(nextState) {
+            if (storageCorrupted) {
+                throw new Error('本機資料異常，請先檢查或備份後再修改。');
+            }
+            appState = DieselStore.save(nextState);
+        }
+
+        function getPrintTarget() {
+            if (activePrintContext) return activePrintContext;
+            return {
+                isHistorical: false,
+                orderId: '',
+                createdAt: new Date().toISOString(),
+                siteName: appState.jobInfo.siteName || '',
+                vehiclePlate: appState.jobInfo.vehiclePlate || '',
+                records: appState.current
+            };
+        }
+
+        function updateNetworkPill() {
+            const dot = document.getElementById('network-dot');
+            const text = document.getElementById('network-text');
+            const hasApi = Boolean(appState.settings.apiUrl && appState.settings.apiUrl.trim());
+            const unsynced = appState.orders.filter(o => !o.synced).length;
+
+            if (navigator.onLine && hasApi) {
+                dot.className = 'status-dot online';
+                text.textContent = unsynced > 0 ? `已聯網 (${unsynced} 單待同步)` : '已聯網同步就緒';
+            } else {
+                dot.className = 'status-dot offline';
+                text.textContent = unsynced > 0 ? `離線模式 (${unsynced} 單本機存檔)` : '純離線模式';
+            }
+        }
+
+        /* -------------------- 分頁切換 -------------------- */
+        function switchTab(tab, keepPrintContext = false) {
+            dismissKeyboard();
+            currentTab = tab;
+            if (!keepPrintContext) activePrintContext = null;
+
+            ['operation', 'records', 'print'].forEach(name => {
+                document.getElementById(`view-${name}`).classList.toggle('hidden', name !== tab);
+                document.getElementById(`nav-${name}`).classList.toggle('active', name === tab);
+            });
+
+            if (tab === 'operation') {
+                renderOperationView();
+            } else if (tab === 'records') {
+                renderRecordsView();
+            } else if (tab === 'print') {
+                currentPreviewPage = 0;
+                renderPrintPreview();
+            }
+        }
+
+        /* -------------------- 分頁 1：入油作業 -------------------- */
+        function toggleJobInfo() {
+            const fields = document.getElementById('job-info-fields');
+            const chevron = document.getElementById('job-info-chevron');
+            const isHidden = fields.classList.toggle('hidden');
+            chevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+        }
+
+        function updateJobInfo() {
+            const siteName = document.getElementById('op-site-name').value;
+            const vehiclePlate = document.getElementById('op-vehicle-plate').value;
+            try {
+                commitState({
+                    ...appState,
+                    jobInfo: { siteName, vehiclePlate }
+                });
+                refreshJobInfoSummary();
+            } catch (e) {
+                showAlert('提示', e.message);
+            }
+        }
+
+        function refreshJobInfoSummary() {
+            const { siteName, vehiclePlate } = appState.jobInfo;
+            const el = document.getElementById('job-info-summary');
+            const parts = [];
+            if (siteName && siteName.trim()) parts.push(`地盤：${siteName.trim()}`);
+            if (vehiclePlate && vehiclePlate.trim()) parts.push(`車牌：${vehiclePlate.trim()}`);
+            el.textContent = parts.length ? parts.join(' ｜ ') : '地盤 / 車牌（選填，點擊填寫）';
+        }
+
+        function quickSelectId(prefix) {
+            const input = document.getElementById('op-machine-id');
+            input.value = prefix;
+            input.focus();
+        }
+
+        function renderOperationView() {
+            const count = appState.current.length;
+            const totalLiters = DieselStore.calcTotalLiters(appState.current);
+
+            document.getElementById('op-site-name').value = appState.jobInfo.siteName || '';
+            document.getElementById('op-vehicle-plate').value = appState.jobInfo.vehiclePlate || '';
+            refreshJobInfoSummary();
+
+            document.getElementById('step-badge').textContent = `第 ${count + 1} 部機械`;
+            document.getElementById('input-label-text').textContent = count === 0 ? '實際入油量 (L)' : '油錶累計總數 (L)';
+            document.getElementById('op-amount').placeholder = count === 0 ? '實際入油量' : '累計總數';
+
+            document.getElementById('record-count').textContent = `${count} 部`;
+            document.getElementById('record-total-liters').textContent = `總計 ${DieselStore.formatLiters(totalLiters)} L`;
+
+            const container = document.getElementById('live-records');
+            if (count === 0) {
+                container.innerHTML = `<div class="empty-state"><span>尚未記錄入油機械</span></div>`;
+                return;
+            }
+
+            container.innerHTML = appState.current.map((item, idx) => `
+                <div class="record-row">
+                    <div class="record-id"><span class="record-idx">#${idx + 1}</span>${escapeHtml(item.machineId)}</div>
+                    <div class="record-liters">${DieselStore.formatLiters(item.liters)} L</div>
+                    <div class="record-cum">總數 ${DieselStore.formatLiters(item.cumulativeTotal)} L</div>
+                </div>
+            `).join('');
+            container.scrollTop = container.scrollHeight;
+            updateNetworkPill();
+        }
+
+        function nextMachine() {
+            const machineInput = document.getElementById('op-machine-id');
+            const amountInput = document.getElementById('op-amount');
+            try {
+                const next = DieselStore.addMachine(appState, machineInput.value, amountInput.value);
+                commitState(next);
+                const added = appState.current[appState.current.length - 1];
+                machineInput.value = '';
+                amountInput.value = '';
+                renderOperationView();
+                showAlert('成功登記', `機械 ${added.machineId} 入油量：${DieselStore.formatLiters(added.liters)} L`);
+            } catch (err) {
+                showAlert('輸入提示', err.message);
+            }
+        }
+
+        function undoLastMachine() {
+            if (!appState.current.length) {
+                showAlert('提示', '目前沒有可撤回的記錄。');
+                return;
+            }
+            const last = appState.current[appState.current.length - 1];
+            try {
+                commitState({
+                    ...appState,
+                    current: appState.current.slice(0, -1)
+                });
+                renderOperationView();
+                document.getElementById('op-machine-id').value = last.machineId;
+                document.getElementById('op-amount').value = last.cumulativeTotal;
+                showAlert('已撤銷', `已撤銷上一筆記錄 (${last.machineId})，資料已填回輸入框方便修改。`);
+            } catch (err) {
+                showAlert('錯誤', err.message);
+            }
+        }
+
+        function confirmFinishDelivery() {
+            if (!appState.current.length) {
+                showAlert('提示', '目前尚無任何記錄！');
+                return;
+            }
+            const totalLiters = DieselStore.calcTotalLiters(appState.current);
+            showConfirm(
+                '完成入油確認',
+                `本次共 ${appState.current.length} 部機械，總計 ${DieselStore.formatLiters(totalLiters)} L。\n確定封存至歷史訂單並準備下一位客戶？`,
+                '確定完成',
+                () => {
+                    try {
+                        commitState(DieselStore.archiveCurrentBatch(appState));
+                        const latestOrder = appState.orders[appState.orders.length - 1];
+                        renderOperationView();
+                        showConfirm(
+                            '交貨已封存',
+                            '訂單已儲存至歷史紀錄。是否立即前往列印此單標籤？',
+                            '立即列印',
+                            () => reprintOrder(latestOrder.orderId),
+                            false
+                        );
+                    } catch (err) {
+                        showAlert('錯誤', err.message);
+                    }
+                }
+            );
+        }
+
+        /* -------------------- 分頁 2：記錄清單 -------------------- */
+        function renderRecordsView() {
+            const currEl = document.getElementById('history-list');
+            if (!appState.current.length) {
+                currEl.innerHTML = `<div class="empty-state"><span>目前批次尚無記錄</span></div>`;
+            } else {
+                currEl.innerHTML = appState.current.map((item, idx) => `
+                    <div class="record-row">
+                        <div class="record-id"><span class="record-idx">#${idx + 1}</span>${escapeHtml(item.machineId)}</div>
+                        <div class="record-liters">${DieselStore.formatLiters(item.liters)} L</div>
+                        <div class="record-cum">${DieselStore.formatLiters(item.cumulativeTotal)} L</div>
+                    </div>
+                `).join('');
+            }
+
+            const pastEl = document.getElementById('past-orders-list');
+            if (!appState.orders.length) {
+                pastEl.innerHTML = `<div class="empty-state"><span>尚無歷史完結訂單</span></div>`;
+            } else {
+                pastEl.innerHTML = [...appState.orders].reverse().map(order => {
+                    const metaText = [order.siteName, order.vehiclePlate].filter(Boolean).join(' · ');
+                    const syncBadge = order.synced
+                        ? `<span class="badge badge-emerald">已同步</span>`
+                        : `<span class="badge badge-amber">待同步</span>`;
+
+                    return `
+                        <div class="order-card">
+                            <div class="order-card-top">
+                                <div class="order-meta">
+                                    <span class="order-date">${formatDateTime(order.createdAt)} ${syncBadge}</span>
+                                    ${metaText ? `<span class="order-site">${escapeHtml(metaText)}</span>` : ''}
+                                </div>
+                                <div class="order-actions">
+                                    <button type="button" class="btn btn-primary btn-sm" onclick="reprintOrder('${escapeHtml(order.orderId)}')">重印</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" style="color:#f87171;" onclick="deleteSingleOrder('${escapeHtml(order.orderId)}')">刪</button>
+                                </div>
+                            </div>
+                            <div class="order-summary-bar">
+                                <span>單號：${escapeHtml(order.orderId.slice(-9))}</span>
+                                <span>共 ${order.totalMachines} 台 / ${DieselStore.formatLiters(order.totalLiters)} L</span>
+                            </div>
+                            <div class="order-items-mini">
+                                ${order.records.map((r, i) => `
+                                    <div class="order-item-line">
+                                        <span>${i + 1}. ${escapeHtml(r.machineId)}</span>
+                                        <span>${DieselStore.formatLiters(r.liters)} L</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            updateNetworkPill();
+        }
+
+        function reprintOrder(orderId) {
+            const order = appState.orders.find(o => o.orderId === orderId);
+            if (!order) return showAlert('提示', '找不到指定的歷史訂單。');
+            activePrintContext = {
+                isHistorical: true,
+                orderId: order.orderId,
+                createdAt: order.createdAt,
+                siteName: order.siteName || '',
+                vehiclePlate: order.vehiclePlate || '',
+                records: order.records.map(r => ({ ...r }))
+            };
+            switchTab('print', true);
+        }
+
+        function deleteSingleOrder(orderId) {
+            showConfirm('刪除訂單', '確定要刪除這筆歷史訂單嗎？此動作無法復原。', '確定刪除', () => {
+                commitState({
+                    ...appState,
+                    orders: appState.orders.filter(o => o.orderId !== orderId)
+                });
+                renderRecordsView();
+            });
+        }
+
+        function clearCurrentBatch() {
+            if (!appState.current.length) return showAlert('提示', '目前批次已是空的。');
+            showConfirm('清空目前批次', '確定清空目前正在進行的交貨記錄？清空後無法復原。', '確定清空', () => {
+                commitState({ ...appState, current: [] });
+                renderOperationView();
+                renderRecordsView();
+            });
+        }
+
+        function clearAllOrders() {
+            if (!appState.orders.length) return showAlert('提示', '目前沒有歷史訂單。');
+            showConfirm('清空歷史訂單', '確定刪除全部歷史訂單？建議先匯出 CSV 或 JSON 備份。', '全部刪除', () => {
+                commitState({ ...appState, orders: [] });
+                renderRecordsView();
+            });
+        }
+
+        /* -------------------- 分頁 3：打印預覽、B3S 藍牙與 PNG 下載 -------------------- */
+        function changeLabelSize(size) {
+            commitState({
+                ...appState,
+                settings: { ...appState.settings, labelSize: size }
+            });
+            renderPrintPreview();
+        }
+
+        function renderPrintPreview() {
+            const target = getPrintTarget();
+            const records = target.records;
+            const preview = document.getElementById('receipt-preview');
+            const indicator = document.getElementById('page-indicator');
+            const sourceBadge = document.getElementById('print-source-badge');
+
+            const labelSize = appState.settings.labelSize || '60x40';
+            document.getElementById('label-size-select').value = labelSize;
+            preview.classList.toggle('size-55x40', labelSize === '55x40');
+
+            if (target.isHistorical) {
+                sourceBadge.textContent = `重印歷史單：${formatDateTime(target.createdAt)}`;
+                sourceBadge.classList.remove('hidden');
+            } else {
+                sourceBadge.classList.add('hidden');
+            }
+
+            if (!records.length) {
+                indicator.textContent = '0/0';
+                preview.innerHTML = `<div class="empty-state" style="color:#64748b;">尚無交貨數據可供預覽</div>`;
+                return;
+            }
+
+            const perPage = DieselStore.ITEMS_PER_PAGE;
+            const totalPages = Math.ceil(records.length / perPage);
+            if (currentPreviewPage >= totalPages) currentPreviewPage = totalPages - 1;
+            if (currentPreviewPage < 0) currentPreviewPage = 0;
+
+            indicator.textContent = `${currentPreviewPage + 1}/${totalPages}`;
+            const chunk = records.slice(currentPreviewPage * perPage, (currentPreviewPage + 1) * perPage);
+            const colCount = chunk.length <= 7 ? 1 : 2;
+            const totalLiters = DieselStore.calcTotalLiters(records);
+
+            let html = '';
+            const headerMeta = [target.siteName, target.vehiclePlate].filter(Boolean).join(' / ');
+            if (headerMeta) {
+                html += `<div class="receipt-header-info"><span>${escapeHtml(headerMeta)}</span><span>${formatDateTime(target.createdAt)}</span></div>`;
+            }
+
+            html += `<div class="receipt-columns${colCount === 1 ? ' single' : ''}">`;
+            for (let c = 0; c < colCount; c++) {
+                html += `<div class="receipt-col"><div class="receipt-row heading"><span>機身編號</span><span>數量(L)</span></div>`;
+                chunk.slice(c * 7, c * 7 + 7).forEach((d, rIdx) => {
+                    const globalIdx = currentPreviewPage * perPage + c * 7 + rIdx + 1;
+                    html += `<div class="receipt-row"><span>${globalIdx}. ${escapeHtml(d.machineId)}</span><span>${DieselStore.formatLiters(d.liters)} L</span></div>`;
+                });
+                html += `</div>`;
+            }
+            html += `</div>`;
+
+            const isLast = currentPreviewPage === totalPages - 1;
+            html += `<div class="receipt-footer">`;
+            if (isLast) {
+                html += `<div>共 ${records.length} 台 ｜ <strong>總數：${DieselStore.formatLiters(totalLiters)} L</strong></div>`;
+            } else {
+                html += `<div>${formatDateTime(target.createdAt)}</div>`;
+            }
+            html += `<span>第 ${currentPreviewPage + 1}/${totalPages} 頁</span></div>`;
+
+            preview.innerHTML = html;
+        }
+
+        function nextPagePreview() {
+            const totalPages = Math.ceil(getPrintTarget().records.length / DieselStore.ITEMS_PER_PAGE);
+            if (totalPages <= 1) return;
+            currentPreviewPage = (currentPreviewPage + 1) % totalPages;
+            renderPrintPreview();
+        }
+
+        function prevPagePreview() {
+            const totalPages = Math.ceil(getPrintTarget().records.length / DieselStore.ITEMS_PER_PAGE);
+            if (totalPages <= 1) return;
+            currentPreviewPage = (currentPreviewPage - 1 + totalPages) % totalPages;
+            renderPrintPreview();
+        }
+
+        /* -------------------- Canvas 渲染 (203 DPI 精準對齊預覽) -------------------- */
+        function renderLabelToCanvas(target, pageIndex, totalPages) {
+            const labelSize = appState.settings.labelSize || '60x40';
+            const width = labelSize === '55x40' ? 440 : 480;
+            const height = 320;
+            const offsetX = Number(appState.settings.offsetX) || 0;
+            const offsetY = Number(appState.settings.offsetY) || 0;
+
+            const canvas = document.getElementById('hidden-print-canvas');
+            canvas.width = width;
+            canvas.height = height;
+
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, width, height);
+
+            ctx.save();
+            ctx.translate(offsetX, offsetY);
+            ctx.fillStyle = '#000000';
+            ctx.strokeStyle = '#000000';
+
+            const perPage = DieselStore.ITEMS_PER_PAGE;
+            const chunk = target.records.slice(pageIndex * perPage, (pageIndex + 1) * perPage);
+            const colCount = chunk.length <= 7 ? 1 : 2;
+            const padX = 12;
+            let topY = 12;
+
+            const headerMeta = [target.siteName, target.vehiclePlate].filter(Boolean).join(' / ');
+            if (headerMeta) {
+                ctx.font = 'bold 14px sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText(headerMeta.slice(0, 22), padX, topY + 12);
+                ctx.textAlign = 'right';
+                ctx.fillText(formatDateTime(target.createdAt), width - padX, topY + 12);
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(padX, topY + 18);
+                ctx.lineTo(width - padX, topY + 18);
+                ctx.stroke();
+                topY += 24;
+            }
+
+            const colGap = 14;
+            const colW = colCount === 1 ? (width - padX * 2) : Math.floor((width - padX * 2 - colGap) / 2);
+            const rowH = headerMeta ? 29 : 32;
+            const fontSize = colCount === 1 ? 18 : 15;
+
+            for (let c = 0; c < colCount; c++) {
+                const xLeft = padX + c * (colW + colGap);
+                const xRight = xLeft + colW;
+                let y = topY + 16;
+
+                ctx.font = `bold ${fontSize}px sans-serif`;
+                ctx.textAlign = 'left';
+                ctx.fillText('機身編號', xLeft, y);
+                ctx.textAlign = 'right';
+                ctx.fillText('數量(L)', xRight, y);
+
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(xLeft, y + 6);
+                ctx.lineTo(xRight, y + 6);
+                ctx.stroke();
+
+                chunk.slice(c * 7, c * 7 + 7).forEach((d, rIdx) => {
+                    const globalIdx = pageIndex * perPage + c * 7 + rIdx + 1;
+                    y += rowH;
+
+                    ctx.font = `bold ${fontSize}px sans-serif`;
+                    ctx.textAlign = 'left';
+                    let text = `${globalIdx}. ${d.machineId}`;
+                    const maxW = colW - (colCount === 1 ? 95 : 68);
+                    while (ctx.measureText(text).width > maxW && text.length > 2) {
+                        text = text.slice(0, -2) + '…';
+                    }
+                    ctx.fillText(text, xLeft, y);
+
+                    ctx.textAlign = 'right';
+                    ctx.fillText(`${DieselStore.formatLiters(d.liters)} L`, xRight, y);
+
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(xLeft, y + 6);
+                    ctx.lineTo(xRight, y + 6);
+                    ctx.stroke();
+                });
+            }
+
+            // 頁尾
+            const footerY = height - 14;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(padX, footerY - 22);
+            ctx.lineTo(width - padX, footerY - 22);
+            ctx.stroke();
+
+            ctx.font = 'bold 15px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(`第 ${pageIndex + 1}/${totalPages} 頁`, width - padX, footerY);
+
+            ctx.textAlign = 'left';
+            if (pageIndex === totalPages - 1) {
+                const totalL = DieselStore.calcTotalLiters(target.records);
+                ctx.fillText(`共 ${target.records.length} 台  總數: ${DieselStore.formatLiters(totalL)} L`, padX, footerY);
+            } else {
+                ctx.fillText(formatDateTime(target.createdAt), padX, footerY);
+            }
+
+            ctx.restore();
+            return canvas;
+        }
+
+        function setBtStatusUI(text, connected) {
+            document.getElementById('printer-status').textContent = text;
+            document.getElementById('bt-connect-btn').classList.toggle('connected', Boolean(connected));
+        }
+
+        async function connectPrinter() {
+            dismissKeyboard();
+            if (window.Native && typeof window.Native.connectPrinter === 'function') {
+                window.Native.connectPrinter();
+                return;
+            }
+            try {
+                const info = await NiimbotB3SDriver.connect(setBtStatusUI);
+                const modelText = info.modelId !== null ? `Model ID ${info.modelId}` : '未回報 Model ID';
+                const protoLabel = info.detectedProtocol === 'D110' ? '舊版 D110 協議' : '新版 B1 協議';
+                showAlert('連接成功', `已連線至：${info.deviceName}\n偵測結果：${modelText}（自動採用 ${protoLabel}）`);
+            } catch (err) {
+                setBtStatusUI('連接打印機', false);
+                if (err.message === 'NO_WEB_BLUETOOTH') {
+                    showAlert(
+                        'iPhone / 瀏覽器提示',
+                        '目前瀏覽器未開放網頁藍牙功能。\n\n• iPhone 用戶：請於 App Store 免費下載「Bluefy」瀏覽器打開此頁面，即可直接藍牙列印精臣 B3S。\n• 或者點擊「下載標籤圖片 (PNG)」存圖後用精臣原廠 App 列印。'
+                    );
+                } else if (err.name !== 'NotFoundError') {
+                    showAlert('連接失敗', err.message || '無法連線至打印機，請確認已開機且未連到精臣原廠 App。');
+                }
+            }
+        }
+
+        async function printReceipt() {
+            dismissKeyboard();
+            const target = getPrintTarget();
+            if (!target.records.length) return showAlert('提示', '沒有可列印的交貨記錄。');
+
+            if (window.Native && typeof window.Native.printRecords === 'function') {
+                window.Native.printRecords(JSON.stringify(target.records));
+                return;
+            }
+
+            if (!NiimbotB3SDriver.isConnected()) {
+                showAlert('未連接打印機', '請先點擊右上角「連接打印機」。');
+                return;
+            }
+
+            if (isPrinting) return;
+            isPrinting = true;
+
+            const btn = document.getElementById('btn-print-ble');
+            const btnText = document.getElementById('btn-print-text');
+            btn.disabled = true;
+
+            try {
+                const copies = Math.max(1, Number(document.getElementById('print-copies-select').value) || 1);
+                const totalPages = Math.ceil(target.records.length / DieselStore.ITEMS_PER_PAGE);
+                const density = appState.settings.density || 3;
+                const protocolMode = appState.settings.protocolMode || 'auto';
+
+                // 每頁每份獨立行一個完整列印工作階段 (0x01 ... 0xF3)，避免 B3S 緩衝錯亂與重複吐紙
+                for (let copy = 0; copy < copies; copy++) {
+                    for (let p = 0; p < totalPages; p++) {
+                        const progress = `列印中 (${copy + 1}/${copies} 份 · 第 ${p + 1}/${totalPages} 頁)`;
+                        btnText.textContent = progress;
+                        setBtStatusUI(`列印 ${p + 1}/${totalPages}`, true);
+
+                        const canvas = renderLabelToCanvas(target, p, totalPages);
+                        const imgData = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+                        await NiimbotB3SDriver.printSinglePageJob(imgData, { density, protocolMode });
+                    }
+                }
+
+                setBtStatusUI('已連線', true);
+                showAlert('列印完成', `已成功列印 ${copies} 份（每份 ${totalPages} 頁）！`);
+            } catch (err) {
+                setBtStatusUI(NiimbotB3SDriver.isConnected() ? '已連線' : '已斷線', NiimbotB3SDriver.isConnected());
+                showAlert('列印失敗', err.message || '傳送資料時發生錯誤，請檢查紙張與藍牙連線。');
+            } finally {
+                isPrinting = false;
+                btn.disabled = false;
+                btnText.textContent = '藍牙直接列印 (精臣 B3S)';
+            }
+        }
+
+        function downloadReceiptPng() {
+            const target = getPrintTarget();
+            if (!target.records.length) return showAlert('提示', '沒有可匯出的交貨記錄。');
+            const totalPages = Math.ceil(target.records.length / DieselStore.ITEMS_PER_PAGE);
+            const canvas = renderLabelToCanvas(target, currentPreviewPage, totalPages);
+            const link = document.createElement('a');
+            link.download = `FuelAI_交貨單_第${currentPreviewPage + 1}頁.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        /* -------------------- 設定、備份與未來公司 ERP 同步 -------------------- */
+        function openSettingsModal() {
+            dismissKeyboard();
+            document.getElementById('set-protocol-mode').value = appState.settings.protocolMode || 'auto';
+            const infoEl = document.getElementById('set-printer-model-info');
+            if (NiimbotB3SDriver.isConnected()) {
+                const info = NiimbotB3SDriver.getDeviceInfo();
+                const idText = info.modelId !== null ? `Model ID ${info.modelId}` : '未能讀取 ID';
+                infoEl.textContent = `已連線：${info.deviceName}（${idText} · 預設 ${info.detectedProtocol} 協議）`;
+            } else {
+                infoEl.textContent = '尚未連線打印機（連線時將自動讀取 Model ID）';
+            }
+            document.getElementById('set-density').value = String(appState.settings.density || 3);
+            document.getElementById('set-offset-x').value = String(appState.settings.offsetX || 0);
+            document.getElementById('set-offset-y').value = String(appState.settings.offsetY || 0);
+            document.getElementById('set-api-url').value = appState.settings.apiUrl || '';
+            document.getElementById('set-api-key').value = appState.settings.apiKey || '';
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function saveSettingsFromUI() {
+            const clamp = (v, min, max) => Math.max(min, Math.min(max, Number(v) || 0));
+            commitState({
+                ...appState,
+                settings: {
+                    ...appState.settings,
+                    protocolMode: document.getElementById('set-protocol-mode').value || 'auto',
+                    density: clamp(document.getElementById('set-density').value, 1, 5),
+                    offsetX: clamp(document.getElementById('set-offset-x').value, -20, 20),
+                    offsetY: clamp(document.getElementById('set-offset-y').value, -20, 20),
+                    apiUrl: document.getElementById('set-api-url').value.trim(),
+                    apiKey: document.getElementById('set-api-key').value.trim()
+                }
+            });
+            updateNetworkPill();
+        }
+
+        function exportJsonBackup() {
+            const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `FuelAI_備份_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importJsonBackup(event) {
+            const file = event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = DieselStore.validateState(JSON.parse(reader.result));
+                    storageCorrupted = false;
+                    commitState(parsed);
+                    closeSettingsModal();
+                    renderOperationView();
+                    renderRecordsView();
+                    showAlert('還原成功', `已成功還原 ${parsed.orders.length} 筆歷史訂單與目前批次資料。`);
+                } catch (err) {
+                    showAlert('還原失敗', err.message || '檔案格式不正確。');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function exportCsvReport() {
+            if (!appState.orders.length) return showAlert('提示', '尚無歷史完結訂單可供匯出。');
+            const rows = [['訂單編號', '日期時間', '地盤/客戶', '油車車牌', '同步狀態', '項次', '機身編號', '入油量(L)', '累計油錶(L)']];
+            appState.orders.forEach(o => {
+                o.records.forEach((r, idx) => {
+                    rows.push([
+                        o.orderId,
+                        formatDateTime(o.createdAt),
+                        o.siteName || '',
+                        o.vehiclePlate || '',
+                        o.synced ? '已同步' : '待同步',
+                        idx + 1,
+                        r.machineId,
+                        DieselStore.formatLiters(r.liters),
+                        DieselStore.formatLiters(r.cumulativeTotal)
+                    ]);
+                });
+            });
+            const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `FuelAI_報表_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        async function syncOrdersToCompany() {
+            saveSettingsFromUI();
+            const apiUrl = appState.settings.apiUrl;
+            if (!apiUrl) {
+                return showAlert('未設定網址', '請先填寫「公司系統 API 網址」再進行同步。');
+            }
+            if (!navigator.onLine) {
+                return showAlert('目前離線', '手機目前未連接網絡，請待有訊號後再按同步。');
+            }
+
+            const unsynced = appState.orders.filter(o => !o.synced);
+            if (!unsynced.length) {
+                return showAlert('無需同步', '所有歷史訂單均已同步至公司系統。');
+            }
+
+            const btn = document.getElementById('btn-sync-erp');
+            btn.disabled = true;
+            btn.textContent = '同步中...';
+
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (appState.settings.apiKey) {
+                    headers['Authorization'] = `Bearer ${appState.settings.apiKey}`;
+                }
+
+                const res = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        appVersion: '2.0',
+                        exportedAt: new Date().toISOString(),
+                        orders: unsynced
+                    })
+                });
+
+                if (!res.ok) throw new Error(`伺服器回應錯誤 (HTTP ${res.status})`);
+
+                const syncedIds = new Set(unsynced.map(o => o.orderId));
+                const nowIso = new Date().toISOString();
+                commitState({
+                    ...appState,
+                    orders: appState.orders.map(o => syncedIds.has(o.orderId) ? { ...o, synced: true, syncedAt: nowIso } : o)
+                });
+                renderRecordsView();
+                showAlert('同步成功', `已成功上傳 ${unsynced.length} 筆訂單至公司系統。`);
+            } catch (err) {
+                showAlert('同步失敗', err.message || '無法連接公司伺服器，資料仍安全保留在手機本機。');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '立即同步未上傳訂單';
+            }
+        }
+
+        /* -------------------- 自訂彈窗 -------------------- */
+        function showAlert(title, message) {
+            dismissKeyboard();
+            const box = document.getElementById('modal-content');
+            box.innerHTML = `
+                <div class="modal-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                </div>
+                <h3 class="modal-title">${escapeHtml(title)}</h3>
+                <p class="modal-msg">${escapeHtml(message)}</p>
+                <button type="button" class="btn btn-primary" onclick="closeModal()">確定</button>
+            `;
+            document.getElementById('modal-dialog').classList.remove('hidden');
+        }
+
+        function showConfirm(title, message, confirmLabel, onConfirm, isDanger = true) {
+            dismissKeyboard();
+            const box = document.getElementById('modal-content');
+            box.innerHTML = `
+                <div class="modal-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </div>
+                <h3 class="modal-title">${escapeHtml(title)}</h3>
+                <p class="modal-msg">${escapeHtml(message)}</p>
+                <div class="action-row" style="margin-top:4px;">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">取消</button>
+                    <button type="button" id="modal-confirm-ok" class="btn ${isDanger ? 'btn-danger' : 'btn-primary'}">${escapeHtml(confirmLabel)}</button>
+                </div>
+            `;
+            document.getElementById('modal-confirm-ok').onclick = () => {
+                closeModal();
+                if (onConfirm) onConfirm();
+            };
+            document.getElementById('modal-dialog').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-dialog').classList.add('hidden');
+        }
+
+        /* -------------------- 原生回呼相容與啟動初始化 -------------------- */
+        window.onPrinterStatus = text => setBtStatusUI(text, text.includes('已連線'));
+        window.onNativeMessage = msg => showAlert('打印提示', msg);
+
+        window.addEventListener('online', updateNetworkPill);
+        window.addEventListener('offline', updateNetworkPill);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                appState = DieselStore.load();
+            } catch (err) {
+                storageCorrupted = true;
+                appState = DieselStore.emptyState();
+                showAlert('資料讀取異常', err.message);
+            }
+            renderOperationView();
+        });
+    </script>
+</body>
+</html>
