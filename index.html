@@ -1077,7 +1077,9 @@
                             <select id="print-copies-select" class="mini-select">
                                 <option value="1">1 份</option>
                                 <option value="2">2 份</option>
-                                <option value="3">3 份</option>
+                                <option value="3" selected>3 份</option>
+                                <option value="4">4 份</option>
+                                <option value="5">5 份</option>
                             </select>
                         </div>
 
@@ -1165,16 +1167,15 @@
 
             <!-- 打印機微調 -->
             <div class="settings-section">
-                <div class="settings-section-title">精臣 B3S 打印機微調</div>
+                <div class="settings-section-title">精臣 B3S 打印機微調（新版 B1 協議）</div>
                 <div class="setting-row">
-                    <span>B3S 協議模式</span>
-                    <select id="set-protocol-mode" class="mini-select" onchange="saveSettingsFromUI()">
-                        <option value="auto">自動偵測 (推薦)</option>
-                        <option value="B1">新版 B3S (B1 協議 / ID 262)</option>
-                        <option value="D110">舊版 B3S (D110 協議 / ID 256)</option>
+                    <span>列印傳輸速度</span>
+                    <select id="set-print-speed" class="mini-select" onchange="saveSettingsFromUI()">
+                        <option value="fast">極速模式（推薦）</option>
+                        <option value="normal">穩定模式（防掉包）</option>
                     </select>
                 </div>
-                <p class="hint-text" id="set-printer-model-info" style="margin-top:-4px;">尚未連線打印機（連線時將自動讀取 Model ID）</p>
+                <p class="hint-text" id="set-printer-model-info" style="margin-top:-4px;">已鎖定新版 B3S（B1 協議），多份列印只傳送一次圖像大幅提速。</p>
                 <div class="setting-row">
                     <span>列印濃度 (1 淡 ~ 5 深)</span>
                     <select id="set-density" class="mini-select" onchange="saveSettingsFromUI()">
@@ -1239,7 +1240,7 @@
             function defaultSettings() {
                 return {
                     labelSize: '60x40',
-                    protocolMode: 'auto',
+                    printSpeed: 'fast',
                     density: 3,
                     offsetX: 0,
                     offsetY: 0,
@@ -1409,19 +1410,14 @@
         })();
 
         /* =========================================================================
-         * 2. NiimbotB3SDriver：嚴格對齊 niimbluelib / NIIMBOT Wiki 協議
-         *    - 自動讀取 Model ID (0x40 0x08 -> 0x48) 辨識新版 B3S (B1) 與舊版 B3S (D110)
-         *    - 完整 RX 緩衝組包 (55 55 ... AA AA + XOR Checksum) 與錯誤碼 (0xDB) 解析
-         *    - 每頁單獨行完整工作階段 + PrintStatus (0xA3 -> 0xB3) 輪詢，防白紙及份數錯亂
+         * 2. NiimbotB3SDriver：直接鎖定新版 B3S (B1 協議) + 三重極速列印優化
+         *    - 連線免探測即時就緒，徹底移除舊版 D110 分支
+         *    - 原生硬件多份列印 (0x01 + 0x13 帶份數)：印 3 份只傳送一次點陣圖
+         *    - 連續空白行 (0x84) 與重複像素行 (0x85) 合併壓縮，大幅縮減 BLE 封包數
          * ========================================================================= */
         const NiimbotB3SDriver = (() => {
             const SERVICE_UUID = 'e7810a71-73ae-499d-8c15-faa9aef0c3f2';
             const CHAR_UUID = 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f';
-
-            // 精臣新版 B1 協議機型 ID（含新版 B3S 262、B3S_P 272、B3S_A 275、B1、B31、B4）
-            const B1_PROTOCOL_IDS = new Set([262, 272, 275, 4096, 4098, 5632, 6656]);
-            // 精臣舊版 D110 協議機型 ID（含舊版 B3S 256/260、D110、D11）
-            const D110_PROTOCOL_IDS = new Set([256, 260, 512, 514, 2304, 2305]);
 
             const PRINTER_ERROR_MAP = {
                 0x01: '機蓋未關好',
@@ -1445,7 +1441,7 @@
             let characteristic = null;
             let rxBuffer = [];
             let pendingWaiter = null;
-            let detectedInfo = { modelId: null, detectedProtocol: 'B1', deviceName: '' };
+            let connectedName = '';
 
             const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -1454,7 +1450,7 @@
             }
 
             function getDeviceInfo() {
-                return { ...detectedInfo };
+                return { deviceName: connectedName || '精臣 B3S', protocol: 'B1' };
             }
 
             function buildPacket(type, data = []) {
@@ -1463,6 +1459,14 @@
                 let checksum = type ^ len;
                 for (let i = 0; i < len; i++) checksum ^= payload[i];
                 return new Uint8Array([0x55, 0x55, type, len, ...payload, checksum & 0xFF, 0xAA, 0xAA]);
+            }
+
+            function bytesEqual(a, b) {
+                if (a.length !== b.length) return false;
+                for (let i = 0; i < a.length; i++) {
+                    if (a[i] !== b[i]) return false;
+                }
+                return true;
             }
 
             // 從 BLE 串流緩衝中拆出完整且校驗通過的精臣封包
@@ -1487,7 +1491,6 @@
                     const tail1 = rxBuffer[totalLen - 2];
                     const tail2 = rxBuffer[totalLen - 1];
                     if (tail1 !== 0xAA || tail2 !== 0xAA) {
-                        // 非有效封包，跳過 1 byte 重新同步標頭
                         rxBuffer.shift();
                         continue;
                     }
@@ -1549,7 +1552,6 @@
                     return null;
                 }
 
-                // 清除殘留等待器
                 if (pendingWaiter) {
                     clearTimeout(pendingWaiter.timer);
                     pendingWaiter = null;
@@ -1567,32 +1569,6 @@
 
                 await writeRawPacket(packet);
                 return await respPromise;
-            }
-
-            async function queryModelInfo() {
-                try {
-                    // 0x40 PrinterInfo, 0x08 = PrinterModelId -> 回應 0x48
-                    const resp = await sendCmd(0x40, [0x08], 0x48, 1800);
-                    if (resp && resp.data && resp.data.length > 0) {
-                        const modelId = resp.data.length === 1
-                            ? (resp.data[0] << 8)
-                            : ((resp.data[0] << 8) | resp.data[1]);
-
-                        let protocol = 'B1';
-                        if (D110_PROTOCOL_IDS.has(modelId)) protocol = 'D110';
-                        else if (B1_PROTOCOL_IDS.has(modelId)) protocol = 'B1';
-                        else if (modelId < 262) protocol = 'D110';
-
-                        detectedInfo.modelId = modelId;
-                        detectedInfo.detectedProtocol = protocol;
-                        return detectedInfo;
-                    }
-                } catch (e) {
-                    console.warn('讀取 Model ID 失敗，改用預設協議 B1:', e.message);
-                }
-                detectedInfo.modelId = null;
-                detectedInfo.detectedProtocol = 'B1';
-                return detectedInfo;
             }
 
             async function connect(onStatusChange) {
@@ -1624,31 +1600,27 @@
 
                 await characteristic.startNotifications();
                 characteristic.addEventListener('characteristicvaluechanged', onNotification);
-                await sleep(120);
+                await sleep(60);
 
-                // 自動讀取 Model ID 以判斷 B3S 新舊版協議
-                detectedInfo.deviceName = device.name || '精臣 B3S';
-                await queryModelInfo();
-
+                connectedName = device.name || '精臣 B3S';
                 onStatusChange('已連線', true);
                 return getDeviceInfo();
             }
 
-            async function waitForPageFinished(timeoutMs = 15000) {
+            async function waitForPageFinished(targetPages, timeoutMs) {
                 const start = Date.now();
                 while (Date.now() - start < timeoutMs) {
                     try {
                         // 0xA3 PrintStatus -> 回應 0xB3: [pageIndex(u16), printProgress(u8), feedProgress(u8), ...]
-                        const resp = await sendCmd(0xA3, [0x01], 0xB3, 1200);
+                        const resp = await sendCmd(0xA3, [0x01], 0xB3, 1000);
                         if (resp && resp.data && resp.data.length >= 2) {
                             const pageIndex = (resp.data[0] << 8) | resp.data[1];
-                            if (pageIndex >= 1) return true;
+                            if (pageIndex >= targetPages) return true;
                         }
                     } catch (err) {
-                        // 若為打印機主動回報故障 (如缺紙/開蓋) 直接拋出
                         if (!err.message.includes('逾時')) throw err;
                     }
-                    await sleep(250);
+                    await sleep(120);
                 }
                 throw new Error('等待列印完成逾時，請檢查打印機紙張狀態。');
             }
@@ -1658,91 +1630,102 @@
                 const height = imageData.height;
                 const bytesPerRow = Math.ceil(width / 8);
                 const density = Math.max(1, Math.min(5, Number(options.density) || 3));
-                const requestedMode = options.protocolMode || 'auto';
-                const protocol = requestedMode === 'auto' ? detectedInfo.detectedProtocol : requestedMode;
-
-                // Split mode 三段黑點計數寬度（依位元組平均分成 3 段）
+                const copies = Math.max(1, Math.min(99, Number(options.copies) || 1));
+                const isFast = (options.printSpeed || 'fast') !== 'normal';
                 const chunkBytes = Math.ceil(bytesPerRow / 3);
 
-                try {
-                    // 1. 設定濃度 (0x21 -> 0x31) 與間隙紙類型 (0x23 -> 0x33)
-                    await sendCmd(0x21, [density], 0x31);
-                    await sendCmd(0x23, [0x01], 0x33);
+                // 預先編碼每行點陣，以便合併連續空白行及重複像素行
+                const encodedRows = new Array(height);
+                for (let y = 0; y < height; y++) {
+                    const rowBytes = new Uint8Array(bytesPerRow);
+                    let c1 = 0, c2 = 0, c3 = 0;
 
-                    if (protocol === 'D110') {
-                        // ---------- 舊版 B3S (D110 協議，Model ID 256 / 260) ----------
-                        // PrintStart (0x01, 1 byte) -> 0x02
-                        await sendCmd(0x01, [0x01], 0x02);
-                        // 關鍵：舊版每次 PageStart 前必須送 PrintClear (0x20) 清空緩衝
-                        await sendCmd(0x20, [0x01], 0x30);
-                        // PageStart (0x03) -> 0x04
-                        await sendCmd(0x03, [0x01], 0x04);
-                        // SetPageSize (0x13, 4 bytes: rows_u16, cols_u16) -> 0x14
-                        await sendCmd(0x13, [
-                            (height >> 8) & 0xFF, height & 0xFF,
-                            (width >> 8) & 0xFF, width & 0xFF
-                        ], 0x14);
-                        // PrintQuantity (0x15, 2 bytes: qty_u16 = 1) -> 0x16
-                        await sendCmd(0x15, [0x00, 0x01], 0x16);
-                    } else {
-                        // ---------- 新版 B3S (B1 協議，Model ID 262 / 272 / 275) ----------
-                        // PrintStart (0x01, 7 bytes: totalPages=1, 4x 0x00, pageColor=0x00 單色紙) -> 0x02
-                        await sendCmd(0x01, [0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00], 0x02);
-                        // PageStart (0x03) -> 0x04
-                        await sendCmd(0x03, [0x01], 0x04);
-                        // SetPageSize (0x13, 6 bytes: rows_u16, cols_u16, copies=1) -> 0x14（新版唔送 0x15）
-                        await sendCmd(0x13, [
-                            (height >> 8) & 0xFF, height & 0xFF,
-                            (width >> 8) & 0xFF, width & 0xFF,
-                            0x00, 0x01
-                        ], 0x14);
+                    for (let x = 0; x < width; x++) {
+                        const idx = (y * width + x) * 4;
+                        const lum = (imageData.data[idx] + imageData.data[idx + 1] + imageData.data[idx + 2]) / 3;
+                        if (lum < 140) {
+                            const byteIdx = x >> 3;
+                            rowBytes[byteIdx] |= (0x80 >> (x & 7));
+                            if (byteIdx < chunkBytes) c1++;
+                            else if (byteIdx < chunkBytes * 2) c2++;
+                            else c3++;
+                        }
                     }
 
-                    // 2. 逐行傳送 1bpp 點陣圖像（one-way 無需等 ACK）
-                    for (let y = 0; y < height; y++) {
-                        const rowBytes = new Uint8Array(bytesPerRow);
-                        let c1 = 0, c2 = 0, c3 = 0;
+                    encodedRows[y] = {
+                        isEmpty: c1 === 0 && c2 === 0 && c3 === 0,
+                        c1: Math.min(255, c1),
+                        c2: Math.min(255, c2),
+                        c3: Math.min(255, c3),
+                        rowBytes
+                    };
+                }
 
-                        for (let x = 0; x < width; x++) {
-                            const idx = (y * width + x) * 4;
-                            const lum = (imageData.data[idx] + imageData.data[idx + 1] + imageData.data[idx + 2]) / 3;
-                            if (lum < 140) {
-                                const byteIdx = x >> 3;
-                                rowBytes[byteIdx] |= (0x80 >> (x & 7));
-                                if (byteIdx < chunkBytes) c1++;
-                                else if (byteIdx < chunkBytes * 2) c2++;
-                                else c3++;
+                try {
+                    // 1. 新版 B3S (B1 協議) 標準開頭：濃度 -> 間隙紙 -> PrintStart(7B 帶總份數) -> PageStart -> SetPageSize(6B 帶份數)
+                    await sendCmd(0x21, [density], 0x31);
+                    await sendCmd(0x23, [0x01], 0x33);
+                    await sendCmd(0x01, [
+                        (copies >> 8) & 0xFF, copies & 0xFF,
+                        0x00, 0x00, 0x00, 0x00, 0x00
+                    ], 0x02);
+                    await sendCmd(0x03, [0x01], 0x04);
+                    await sendCmd(0x13, [
+                        (height >> 8) & 0xFF, height & 0xFF,
+                        (width >> 8) & 0xFF, width & 0xFF,
+                        (copies >> 8) & 0xFF, copies & 0xFF
+                    ], 0x14);
+
+                    // 2. RLE 壓縮逐行傳送點陣（單次上傳即可由打印機連續印出全部份數）
+                    let sentPackets = 0;
+                    let y = 0;
+                    while (y < height) {
+                        const row = encodedRows[y];
+                        let runLen = 1;
+
+                        if (row.isEmpty) {
+                            while (y + runLen < height && runLen < 255 && encodedRows[y + runLen].isEmpty) {
+                                runLen++;
                             }
-                        }
-
-                        if (c1 === 0 && c2 === 0 && c3 === 0) {
-                            await sendCmd(0x84, [(y >> 8) & 0xFF, y & 0xFF, 0x01], null);
+                            await sendCmd(0x84, [(y >> 8) & 0xFF, y & 0xFF, runLen], null);
                         } else {
+                            while (
+                                y + runLen < height &&
+                                runLen < 255 &&
+                                !encodedRows[y + runLen].isEmpty &&
+                                bytesEqual(row.rowBytes, encodedRows[y + runLen].rowBytes)
+                            ) {
+                                runLen++;
+                            }
                             const header = [
                                 (y >> 8) & 0xFF, y & 0xFF,
-                                Math.min(255, c1), Math.min(255, c2), Math.min(255, c3),
-                                0x01
+                                row.c1, row.c2, row.c3,
+                                runLen
                             ];
-                            const payload = new Uint8Array(header.length + rowBytes.length);
+                            const payload = new Uint8Array(header.length + row.rowBytes.length);
                             payload.set(header, 0);
-                            payload.set(rowBytes, header.length);
+                            payload.set(row.rowBytes, header.length);
                             await sendCmd(0x85, payload, null);
                         }
 
-                        // 每 4 行稍微讓出緩衝，避免 iPhone Bluefy 掉包
-                        if ((y & 3) === 0) await sleep(6);
+                        y += runLen;
+                        sentPackets++;
+
+                        // 極速模式每 16 個封包微讓 2ms；穩定模式每 6 個封包讓 6ms
+                        if (isFast) {
+                            if ((sentPackets & 15) === 0) await sleep(2);
+                        } else {
+                            if (sentPackets % 6 === 0) await sleep(6);
+                        }
                     }
 
-                    // 3. 結束本頁 (0xE3 -> 0xE4)，輪詢直到紙張實際印完 (0xA3 -> 0xB3)
-                    await sleep(60);
+                    // 3. 結束本頁並等待打印機印齊指定份數，再結束工作
+                    await sleep(20);
                     await sendCmd(0xE3, [0x01], 0xE4);
-                    await waitForPageFinished(15000);
-
-                    // 4. 正式結束本次列印工作 (0xF3 -> 0xF4)
+                    await waitForPageFinished(copies, 12000 + copies * 6000);
                     await sendCmd(0xF3, [0x01], 0xF4);
-                    await sleep(250);
+                    await sleep(100);
                 } catch (err) {
-                    // 發生異常時嘗試送 CancelPrint (0xDA) 釋放打印機狀態
                     if (isConnected()) {
                         await sendCmd(0xDA, [0x01], null).catch(() => {});
                     }
@@ -2280,9 +2263,7 @@
             }
             try {
                 const info = await NiimbotB3SDriver.connect(setBtStatusUI);
-                const modelText = info.modelId !== null ? `Model ID ${info.modelId}` : '未回報 Model ID';
-                const protoLabel = info.detectedProtocol === 'D110' ? '舊版 D110 協議' : '新版 B1 協議';
-                showAlert('連接成功', `已連線至：${info.deviceName}\n偵測結果：${modelText}（自動採用 ${protoLabel}）`);
+                showAlert('連接成功', `已連線至：${info.deviceName}\n（已鎖定新版 B3S / B1 極速協議）`);
             } catch (err) {
                 setBtStatusUI('連接打印機', false);
                 if (err.message === 'NO_WEB_BLUETOOTH') {
@@ -2319,22 +2300,20 @@
             btn.disabled = true;
 
             try {
-                const copies = Math.max(1, Number(document.getElementById('print-copies-select').value) || 1);
+                const copies = Math.max(1, Number(document.getElementById('print-copies-select').value) || 3);
                 const totalPages = Math.ceil(target.records.length / DieselStore.ITEMS_PER_PAGE);
                 const density = appState.settings.density || 3;
-                const protocolMode = appState.settings.protocolMode || 'auto';
+                const printSpeed = appState.settings.printSpeed || 'fast';
 
-                // 每頁每份獨立行一個完整列印工作階段 (0x01 ... 0xF3)，避免 B3S 緩衝錯亂與重複吐紙
-                for (let copy = 0; copy < copies; copy++) {
-                    for (let p = 0; p < totalPages; p++) {
-                        const progress = `列印中 (${copy + 1}/${copies} 份 · 第 ${p + 1}/${totalPages} 頁)`;
-                        btnText.textContent = progress;
-                        setBtStatusUI(`列印 ${p + 1}/${totalPages}`, true);
+                // 每頁只傳送一次壓縮圖像，透過新版 B1 原生份數參數連續高速出紙
+                for (let p = 0; p < totalPages; p++) {
+                    const progress = `高速列印中 (第 ${p + 1}/${totalPages} 頁 · ${copies} 份)`;
+                    btnText.textContent = progress;
+                    setBtStatusUI(`列印 ${p + 1}/${totalPages}`, true);
 
-                        const canvas = renderLabelToCanvas(target, p, totalPages);
-                        const imgData = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
-                        await NiimbotB3SDriver.printSinglePageJob(imgData, { density, protocolMode });
-                    }
+                    const canvas = renderLabelToCanvas(target, p, totalPages);
+                    const imgData = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+                    await NiimbotB3SDriver.printSinglePageJob(imgData, { copies, density, printSpeed });
                 }
 
                 setBtStatusUI('已連線', true);
@@ -2363,14 +2342,13 @@
         /* -------------------- 設定、備份與未來公司 ERP 同步 -------------------- */
         function openSettingsModal() {
             dismissKeyboard();
-            document.getElementById('set-protocol-mode').value = appState.settings.protocolMode || 'auto';
+            document.getElementById('set-print-speed').value = appState.settings.printSpeed || 'fast';
             const infoEl = document.getElementById('set-printer-model-info');
             if (NiimbotB3SDriver.isConnected()) {
                 const info = NiimbotB3SDriver.getDeviceInfo();
-                const idText = info.modelId !== null ? `Model ID ${info.modelId}` : '未能讀取 ID';
-                infoEl.textContent = `已連線：${info.deviceName}（${idText} · 預設 ${info.detectedProtocol} 協議）`;
+                infoEl.textContent = `已連線：${info.deviceName}（新版 B3S / B1 協議）`;
             } else {
-                infoEl.textContent = '尚未連線打印機（連線時將自動讀取 Model ID）';
+                infoEl.textContent = '已鎖定新版 B3S（B1 協議），多份列印只傳送一次圖像大幅提速。';
             }
             document.getElementById('set-density').value = String(appState.settings.density || 3);
             document.getElementById('set-offset-x').value = String(appState.settings.offsetX || 0);
@@ -2390,7 +2368,7 @@
                 ...appState,
                 settings: {
                     ...appState.settings,
-                    protocolMode: document.getElementById('set-protocol-mode').value || 'auto',
+                    printSpeed: document.getElementById('set-print-speed').value || 'fast',
                     density: clamp(document.getElementById('set-density').value, 1, 5),
                     offsetX: clamp(document.getElementById('set-offset-x').value, -20, 20),
                     offsetY: clamp(document.getElementById('set-offset-y').value, -20, 20),
