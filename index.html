@@ -1315,8 +1315,8 @@
                 <div class="setting-row">
                     <span>列印傳輸速度</span>
                     <select id="set-print-speed" class="mini-select" onchange="saveSettingsFromUI()">
-                        <option value="fast">極速模式（推薦）</option>
-                        <option value="normal">穩定模式（防掉包）</option>
+                        <option value="normal">標準防掉包（推薦）</option>
+                        <option value="fast">高速模式（較快）</option>
                     </select>
                 </div>
                 <p class="hint-text" id="set-printer-model-info" style="margin-top:-4px;">尚未連線。連線時會自動偵測新版 B3S (B1) 或舊版 B3S (D110) 協議，無需手動切換。</p>
@@ -1488,7 +1488,7 @@
                         density: 3,
                         offsetX: 0,
                         offsetY: 0,
-                        printSpeed: 'fast',
+                        printSpeed: 'normal',
                         apiUrl: '',
                         apiKey: ''
                     }
@@ -1571,7 +1571,7 @@
                         density: Math.min(5, Math.max(1, Number(s.density || 3))),
                         offsetX: Math.max(-20, Math.min(20, Number(s.offsetX || 0))),
                         offsetY: Math.max(-20, Math.min(20, Number(s.offsetY || 0))),
-                        printSpeed: s.printSpeed === 'normal' ? 'normal' : 'fast',
+                        printSpeed: s.printSpeed === 'fast' ? 'fast' : 'normal',
                         apiUrl: String(s.apiUrl || ''),
                         apiKey: String(s.apiKey || '')
                     }
@@ -2040,8 +2040,12 @@
 
             async function streamBitmapRows(rows, isOldProtocol, isFast) {
                 const height = rows.length;
-                const batchSize = isOldProtocol ? (isFast ? 8 : 4) : (isFast ? 14 : 6);
-                const batchDelay = isOldProtocol ? (isFast ? 8 : 16) : (isFast ? 4 : 12);
+                // 精臣 BLE WriteWithoutResponse 必須每包獨立節流，切忌多包連射導致打印機緩衝區溢位而截斷下半張標籤
+                const perPacketDelay = isOldProtocol
+                    ? (isFast ? 14 : 20)
+                    : (isFast ? 10 : 15);
+                const breatherEvery = isOldProtocol ? 30 : 40;
+                const breatherDelay = isOldProtocol ? 40 : 30;
                 let sentCount = 0;
 
                 for (let y = 0; y < height;) {
@@ -2050,14 +2054,14 @@
                     const cur = rows[y];
                     if (!cur) {
                         let repeat = 1;
-                        while (y + repeat < height && !rows[y + repeat] && repeat < 255) {
+                        while (y + repeat < height && !rows[y + repeat] && repeat < 100) {
                             repeat++;
                         }
                         await writeRaw(buildPacket(0x84, [(y >> 8) & 0xFF, y & 0xFF, repeat]));
                         y += repeat;
                     } else {
                         let repeat = 1;
-                        while (y + repeat < height && rowsEqual(cur, rows[y + repeat]) && repeat < 255) {
+                        while (y + repeat < height && rowsEqual(cur, rows[y + repeat]) && repeat < 100) {
                             repeat++;
                         }
                         const [c1, c2, c3] = countRowSegments(cur);
@@ -2074,15 +2078,18 @@
                     }
 
                     sentCount++;
-                    if (sentCount % batchSize === 0) {
-                        await sleep(batchDelay);
+                    await sleep(perPacketDelay);
+                    if (sentCount % breatherEvery === 0) {
+                        await sleep(breatherDelay);
                     }
                 }
             }
 
             async function pollPrintCompletion(copies, isFast) {
-                const pollInterval = isFast ? 180 : 300;
+                const pollInterval = isFast ? 220 : 300;
                 const maxPolls = 45 + copies * 28;
+                // 等待打印機開始出紙，避免首輪輪詢讀到上一頁殘留之完成狀態
+                await sleep(350);
                 for (let i = 0; i < maxPolls; i++) {
                     if (lastPrintError) throw new Error(lastPrintError);
                     if (lastReportedPageIndex >= copies) break;
@@ -2107,7 +2114,7 @@
                 const height = imageData.height;
                 const density = Math.min(5, Math.max(1, Number(options.density || 3)));
                 const copies = Math.min(20, Math.max(1, Number(options.copies || 1)));
-                const isFast = (options.printSpeed || 'fast') === 'fast';
+                const isFast = (options.printSpeed || 'normal') === 'fast';
                 const isOld = detectedProtocol === 'D110';
 
                 lastPrintError = null;
@@ -2157,13 +2164,13 @@
                     // 傳送 1bpp 點陣圖像資料
                     await streamBitmapRows(rows, isOld, isFast);
 
-                    // 結束頁面並等待全部份數印完
-                    await sleep(isOld ? 80 : (isFast ? 40 : 80));
-                    await sendCmd(0xE3, [0x01], 0xE4, 2000);
+                    // 等待藍牙底層佇列全部寫入打印機 RAM 後再發送 PageEnd
+                    await sleep(180);
+                    await sendCmd(0xE3, [0x01], 0xE4, 5000);
                     await pollPrintCompletion(copies, isFast);
 
                     // 結束任務 (0xF3)
-                    await sendCmd(0xF3, [0x01], 0xF4, 2000).catch(() => {});
+                    await sendCmd(0xF3, [0x01], 0xF4, 2500).catch(() => {});
                 } catch (err) {
                     await writeRaw(buildPacket(0xDA, [0x01])).catch(() => {});
                     throw err;
@@ -3111,7 +3118,7 @@
                     });
 
                     if (p < totalPages - 1) {
-                        await new Promise(r => setTimeout(r, 350));
+                        await new Promise(r => setTimeout(r, 800));
                     }
                 }
 
@@ -3151,7 +3158,7 @@
          * ========================================================================= */
         function openSettingsModal() {
             dismissKeyboard();
-            document.getElementById('set-print-speed').value = appState.settings.printSpeed || 'fast';
+            document.getElementById('set-print-speed').value = appState.settings.printSpeed || 'normal';
             document.getElementById('set-density').value = String(appState.settings.density || 3);
             document.getElementById('set-offset-x').value = String(appState.settings.offsetX || 0);
             document.getElementById('set-offset-y').value = String(appState.settings.offsetY || 0);
