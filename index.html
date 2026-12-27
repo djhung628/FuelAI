@@ -773,16 +773,15 @@
             justify-content: space-between;
             align-items: baseline;
             gap: 4px;
-            padding: 2px 0;
-            border-bottom: 1px solid #52525b;
-            font-size: 9.5px;
-            line-height: 1.2;
-            font-weight: 700;
+            padding: 2.5px 0;
+            font-size: 11px;
+            line-height: 1.25;
+            font-weight: 800;
             color: #0f172a;
         }
         .receipt-single .receipt-row {
-            font-size: 11px;
-            padding: 2.5px 0;
+            font-size: 14px;
+            padding: 3px 0;
         }
         .receipt-row > span:first-child {
             min-width: 0;
@@ -795,8 +794,8 @@
             white-space: nowrap;
         }
         .receipt-heading {
-            border-bottom: 1.5px solid #0f172a;
             font-weight: 900;
+            margin-bottom: 2px;
         }
         .receipt-footer {
             display: flex;
@@ -804,14 +803,13 @@
             align-items: center;
             gap: 6px;
             margin-top: 4px;
-            padding-top: 3px;
-            border-top: 1.5px solid #0f172a;
+            padding-top: 2px;
             font-size: 9px;
             font-weight: 800;
             color: #0f172a;
         }
 
-        /* 封面總單（第 1 頁）預覽樣式：放大字體並均勻填滿整張標籤 */
+        /* 封面總單（第 1 頁）預覽樣式：放大上方資料字體、適度收細下方數量字體 */
         .cover-preview {
             display: flex;
             flex-direction: column;
@@ -826,9 +824,9 @@
             justify-content: space-between;
             flex: 1;
             gap: 2px;
-            font-size: 11px;
-            line-height: 1.25;
-            font-weight: 700;
+            font-size: 12.5px;
+            line-height: 1.22;
+            font-weight: 800;
         }
         .cover-line {
             white-space: nowrap;
@@ -841,7 +839,7 @@
             -webkit-line-clamp: 2;
             -webkit-box-orient: vertical;
             overflow: hidden;
-            line-height: 1.2;
+            line-height: 1.18;
         }
         .cover-divider {
             border-top: 1.5px solid #0f172a;
@@ -859,8 +857,8 @@
             gap: 6px;
         }
         .cover-line.highlight {
-            font-size: 13.5px;
-            font-weight: 900;
+            font-size: 11.5px;
+            font-weight: 800;
             line-height: 1.22;
         }
         .cover-page-num {
@@ -2861,32 +2859,32 @@
             const fontFamily = '-apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif';
             const hasContract = Boolean(target.contractNo && target.contractNo.trim());
 
-            // 先試算地點是否需要 2 行折行，動態決定字級與行距，令內容大方飽滿填滿標籤
-            const probeSize = hasContract ? 22 : 24;
-            ctx.font = `700 ${probeSize}px ${fontFamily}`;
+            // 試算地點是否需 2 行折行：放大上方客戶/合約/地點等資料，適度收細下方總數
+            const probeSize = hasContract ? 25 : 27;
+            ctx.font = `800 ${probeSize}px ${fontFamily}`;
             const locLines = wrapTextLines(ctx, `地點：${displayLoc}`, innerW, 2);
             const isLocTwoLines = locLines.length > 1;
 
-            const infoSize = hasContract ? (isLocTwoLines ? 20 : 22) : (isLocTwoLines ? 22 : 24);
-            const clientSize = infoSize + 1;
-            const lineStep = hasContract ? (isLocTwoLines ? 28 : 32) : (isLocTwoLines ? 32 : 36);
-            const locLineGap = infoSize + 4;
-            const highlightSize = hasContract ? (isLocTwoLines ? 26 : 28) : 30;
+            const infoSize = hasContract ? (isLocTwoLines ? 22 : 25) : (isLocTwoLines ? 24 : 27);
+            const clientSize = infoSize + 2;
+            const lineStep = hasContract ? (isLocTwoLines ? 30 : 35) : (isLocTwoLines ? 34 : 38);
+            const locLineGap = infoSize + 3;
+            const highlightSize = hasContract ? (isLocTwoLines ? 21 : 22) : (isLocTwoLines ? 22 : 23);
 
-            let y = 10;
+            let y = 8;
 
-            // 1. 客戶
-            drawFittedText(ctx, `客戶：${target.clientName || '—'}`, padX, y, innerW, clientSize, '800');
+            // 1. 客戶（放大加粗）
+            drawFittedText(ctx, `客戶：${target.clientName || '—'}`, padX, y, innerW, clientSize, '900');
             y += lineStep;
 
             // 2. 合約編號（如有）
             if (hasContract) {
-                drawFittedText(ctx, `合約編號：${target.contractNo}`, padX, y, innerW, infoSize, '700');
+                drawFittedText(ctx, `合約編號：${target.contractNo}`, padX, y, innerW, infoSize, '800');
                 y += lineStep;
             }
 
             // 3. 地點（支援最多 2 行自動折行）
-            ctx.font = `700 ${infoSize}px ${fontFamily}`;
+            ctx.font = `800 ${infoSize}px ${fontFamily}`;
             const finalLocLines = wrapTextLines(ctx, `地點：${displayLoc}`, innerW, 2);
             finalLocLines.forEach((line, idx) => {
                 ctx.fillText(line, padX, y + idx * locLineGap);
@@ -2894,42 +2892,43 @@
             y += finalLocLines.length > 1 ? (locLineGap * 2 + 4) : lineStep;
 
             // 4. 產品
-            drawFittedText(ctx, `產品：${productText}`, padX, y, innerW, infoSize, '700');
+            drawFittedText(ctx, `產品：${productText}`, padX, y, innerW, infoSize, '800');
             y += lineStep;
 
             // 5. 交貨車牌
-            drawFittedText(ctx, `交貨車牌：${target.vehiclePlate || '—'}`, padX, y, innerW, infoSize, '700');
+            drawFittedText(ctx, `交貨車牌：${target.vehiclePlate || '—'}`, padX, y, innerW, infoSize, '800');
             y += lineStep;
 
             // 6. 交貨日期
-            drawFittedText(ctx, `交貨日期：${dateStr}`, padX, y, innerW, infoSize, '700');
-            y += lineStep - 2;
+            drawFittedText(ctx, `交貨日期：${dateStr}`, padX, y, innerW, infoSize, '800');
+            y += lineStep - 4;
 
-            // 分隔線（自動居中於上方資料與下方總數區塊之間）
-            const bottomBlockHeight = highlightSize * 2 + 16;
-            const bottomStartY = Math.max(y + 10, height - bottomBlockHeight - 10);
+            // 分隔線（自動居中於上方資料與下方數量區塊之間）
+            const bottomRowGap = highlightSize + 9;
+            const bottomBlockHeight = highlightSize + bottomRowGap + 4;
+            const bottomStartY = Math.max(y + 10, height - bottomBlockHeight - 8);
             const dividerY = Math.round((y + bottomStartY) / 2);
 
-            ctx.lineWidth = 2.5;
+            ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(padX, dividerY);
             ctx.lineTo(width - padX, dividerY);
             ctx.stroke();
 
-            // 7 & 8. 本次入油數量 & 入油機械數量（加大加粗）
-            drawFittedText(ctx, `本次入油數量：${DieselStore.formatLiters(totalL)} 公升`, padX, bottomStartY, innerW, highlightSize, '900');
+            // 7 & 8. 本次入油數量 & 入油機械數量（適度收細，與上方比例協調）
+            drawFittedText(ctx, `本次入油數量：${DieselStore.formatLiters(totalL)} 公升`, padX, bottomStartY, innerW, highlightSize, '800');
 
-            const bottomY2 = bottomStartY + highlightSize + 10;
+            const bottomY2 = bottomStartY + bottomRowGap;
             const pageLabel = `第 1/${totalPages} 頁`;
             ctx.font = `700 16px ${fontFamily}`;
             const pageLabelW = ctx.measureText(pageLabel).width + 10;
 
-            drawFittedText(ctx, `入油機械數量：${target.records.length} 部`, padX, bottomY2, innerW - pageLabelW, highlightSize, '900');
+            drawFittedText(ctx, `入油機械數量：${target.records.length} 部`, padX, bottomY2, innerW - pageLabelW, highlightSize, '800');
 
             // 右下角頁碼（與最後一行齊底）
             ctx.font = `700 16px ${fontFamily}`;
             ctx.textAlign = 'right';
-            ctx.fillText(pageLabel, width - padX, bottomY2 + highlightSize - 17);
+            ctx.fillText(pageLabel, width - padX, bottomY2 + highlightSize - 16);
         }
 
         function renderDetailPageToCanvas(ctx, target, pageIndex, totalPages, width, height) {
@@ -2945,43 +2944,42 @@
 
             const fontFamily = '-apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif';
             ctx.fillStyle = '#000000';
-            ctx.strokeStyle = '#000000';
             ctx.textBaseline = 'alphabetic';
 
-            const rowH = 34;
+            // 單欄時依筆數動態放大（5 部以內用 28px 超大字體，6-7 部用 25px）；雙欄亦放大至 19px，且全部不畫橫線
+            const isFewSingle = columnCount === 1 && rows.length <= 5;
+            const headerSize = columnCount === 1 ? 23 : 18;
+            const itemSize = columnCount === 1 ? (isFewSingle ? 28 : 25) : 19;
+            const rowH = columnCount === 1 ? (isFewSingle ? 43 : 36) : 36;
+
             for (let col = 0; col < columnCount; col++) {
                 const xLeft = padX + col * (colW + colGap);
                 const xRight = xLeft + colW;
-                let y = 26;
+                let y = 30;
 
-                // 表頭
-                ctx.font = `800 ${columnCount === 1 ? 19 : 16}px ${fontFamily}`;
+                // 表頭（無橫線）
+                ctx.font = `900 ${headerSize}px ${fontFamily}`;
                 ctx.textAlign = 'left';
                 ctx.fillText('機身編號', xLeft, y);
                 ctx.textAlign = 'right';
                 ctx.fillText('數量(L)', xRight, y);
 
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(xLeft, y + 6);
-                ctx.lineTo(xRight, y + 6);
-                ctx.stroke();
+                y += 4;
 
-                // 機械列表
+                // 機械列表（放大字體、不畫橫線）
                 const slice = rows.slice(col * 7, col * 7 + 7);
                 slice.forEach((item, rIdx) => {
                     const globalIdx = detailIndex * perPage + col * 7 + rIdx + 1;
                     y += rowH;
 
                     const qtyStr = `${DieselStore.formatLiters(item.liters)} L`;
-                    const fontSize = columnCount === 1 ? 19 : 15;
-                    ctx.font = `800 ${fontSize}px ${fontFamily}`;
-                    const qtyW = ctx.measureText(qtyStr).width + 8;
+                    ctx.font = `900 ${itemSize}px ${fontFamily}`;
+                    const qtyW = ctx.measureText(qtyStr).width + 10;
 
                     ctx.textAlign = 'right';
                     ctx.fillText(qtyStr, xRight, y);
 
-                    ctx.font = `700 ${fontSize}px ${fontFamily}`;
+                    ctx.font = `800 ${itemSize}px ${fontFamily}`;
                     ctx.textAlign = 'left';
                     let label = `${globalIdx}. ${item.machineId}`;
                     const maxLabelW = colW - qtyW;
@@ -2989,23 +2987,10 @@
                         label = label.slice(0, -2) + '…';
                     }
                     ctx.fillText(label, xLeft, y);
-
-                    ctx.lineWidth = 1;
-                    ctx.beginPath();
-                    ctx.moveTo(xLeft, y + 6);
-                    ctx.lineTo(xRight, y + 6);
-                    ctx.stroke();
                 });
             }
 
-            // 頁尾（已移除重複之總台數與總數，只保留頁碼）
-            const footerLineY = height - 32;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(padX, footerLineY);
-            ctx.lineTo(width - padX, footerLineY);
-            ctx.stroke();
-
+            // 頁尾（無橫線，只保留頁碼）
             const footerTextY = height - 10;
             ctx.font = `800 16px ${fontFamily}`;
             ctx.textAlign = 'right';
@@ -3104,30 +3089,40 @@
             btn.disabled = true;
 
             try {
+                // 預先渲染所有頁面之 1x 原生 203 DPI 點陣圖，避免多份列印重複繪製
+                const renderedPages = [];
                 for (let p = 0; p < totalPages; p++) {
-                    const pageLabel = p === 0 ? '總單' : `明細 ${p}`;
-                    btnText.textContent = `列印中：第 ${p + 1}/${totalPages} 頁 (${pageLabel} × ${copies} 份)...`;
-                    updateBluetoothStatusUI(`列印 ${p + 1}/${totalPages}`, true);
-
-                    // 實體列印使用 1x 原生 203 DPI 精準點陣
                     const { imageData } = renderPageToCanvas(target, p, 1);
-                    await NiimbotB3SDriver.printPage(imageData, {
-                        density: appState.settings.density,
-                        copies,
-                        printSpeed: appState.settings.printSpeed
-                    });
+                    renderedPages.push(imageData);
+                }
 
-                    if (p < totalPages - 1) {
-                        await new Promise(r => setTimeout(r, 800));
+                // 逐份順序分套列印：第 1 份 (1→2→3→4...) -> 第 2 份 (1→2→3→4...) -> 第 3 份...
+                for (let c = 0; c < copies; c++) {
+                    for (let p = 0; p < totalPages; p++) {
+                        const pageLabel = p === 0 ? '總單' : `明細 ${p}`;
+                        btnText.textContent = `列印中：第 ${c + 1}/${copies} 份 · 第 ${p + 1}/${totalPages} 頁 (${pageLabel})...`;
+                        updateBluetoothStatusUI(`第${c + 1}份 ${p + 1}/${totalPages}`, true);
+
+                        await NiimbotB3SDriver.printPage(renderedPages[p], {
+                            density: appState.settings.density,
+                            copies: 1,
+                            printSpeed: appState.settings.printSpeed
+                        });
+
+                        const isLastSheet = (c === copies - 1 && p === totalPages - 1);
+                        if (!isLastSheet) {
+                            await new Promise(r => setTimeout(r, 800));
+                        }
                     }
                 }
 
                 updateBluetoothStatusUI('已連線', true);
-                showModal('列印完成', `已成功列印全部 ${totalPages} 頁（每頁 ${copies} 份，共 ${totalPages * copies} 張標籤）！`);
+                showModal('列印完成', `已按順序分套列印 ${copies} 份（每份 ${totalPages} 頁，共 ${totalPages * copies} 張標籤）！`);
             } catch (err) {
-                console.error(err);
-                updateBluetoothStatusUI(NiimbotB3SDriver.isConnected() ? '已連線' : '已斷線', NiimbotB3SDriver.isConnected());
-                showModal('列印中斷', err.message || '列印過程發生錯誤，請檢查標籤紙與藍牙連線。');
+                console.error('Print error:', err);
+                const connected = NiimbotB3SDriver.isConnected();
+                updateBluetoothStatusUI(connected ? '已連線' : '已斷線', connected);
+                showModal('列印中斷', `${err && err.message ? err.message : '列印中途發生通訊錯誤。'}\n\n請檢查打印機紙張、機蓋及藍牙連線後再試。`);
             } finally {
                 isPrinting = false;
                 btn.disabled = false;
@@ -3135,45 +3130,76 @@
             }
         }
 
+        function triggerDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }
+
         function downloadReceiptPng() {
+            dismissKeyboard();
             const target = getActivePrintTarget();
             const totalPages = getTotalPrintPages(target.records);
             if (!totalPages) {
-                showModal('提示', '尚無交貨資料可供下載圖片。');
+                showModal('提示', '沒有可下載的交貨記錄！');
                 return;
             }
-            // 下載 PNG 使用 4x 超高清向量渲染（1920×1280 / 1760×1280），電腦檢視清晰銳利不起格
-            const { canvas } = renderPageToCanvas(target, currentPreviewPage, 4);
-            const link = document.createElement('a');
-            const tag = currentPreviewPage === 0 ? '總單' : `明細P${currentPreviewPage}`;
-            link.download = `FuelAI_${target.siteCode || '交貨單'}_${tag}.png`;
-            link.href = canvas.toDataURL('image/png');
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            try {
+                // 以 4 倍高清向量倍率輸出（60x40mm = 1920x1280，55x40mm = 1760x1280），確保電腦檢視清晰銳利
+                const { canvas } = renderPageToCanvas(target, currentPreviewPage, 4);
+                const dateTag = formatDateDDMMYYYY(target.createdAt).replace(/\//g, '');
+                const siteTag = (target.siteCode || 'LABEL').replace(/[^0-9A-Za-z_-]/g, '');
+                const pageTag = currentPreviewPage === 0 ? 'Cover' : `Detail${currentPreviewPage}`;
+                const filename = `FuelAI_${dateTag}_${siteTag}_P${currentPreviewPage + 1}_${pageTag}.png`;
+
+                if (canvas.toBlob) {
+                    canvas.toBlob(blob => {
+                        if (blob) {
+                            triggerDownload(blob, filename);
+                        } else {
+                            showModal('下載失敗', '無法產生 PNG 圖片檔案。');
+                        }
+                    }, 'image/png');
+                } else {
+                    const dataUrl = canvas.toDataURL('image/png');
+                    const a = document.createElement('a');
+                    a.href = dataUrl;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }
+            } catch (err) {
+                console.error('PNG export error:', err);
+                showModal('下載失敗', err.message || '產生標籤圖片時發生錯誤。');
+            }
         }
 
         /* =========================================================================
-         * 9. 系統設定、自訂地盤管理、備份還原與未來 ERP 同步
+         * 9. 系統設定彈窗、自訂地盤代碼庫與備份／同步
          * ========================================================================= */
         function openSettingsModal() {
             dismissKeyboard();
-            document.getElementById('set-print-speed').value = appState.settings.printSpeed || 'normal';
-            document.getElementById('set-density').value = String(appState.settings.density || 3);
-            document.getElementById('set-offset-x').value = String(appState.settings.offsetX || 0);
-            document.getElementById('set-offset-y').value = String(appState.settings.offsetY || 0);
-            document.getElementById('set-api-url').value = appState.settings.apiUrl || '';
-            document.getElementById('set-api-key').value = appState.settings.apiKey || '';
+            const s = appState.settings;
+            document.getElementById('set-print-speed').value = s.printSpeed || 'normal';
+            document.getElementById('set-density').value = String(s.density || 3);
+            document.getElementById('set-offset-x').value = String(s.offsetX || 0);
+            document.getElementById('set-offset-y').value = String(s.offsetY || 0);
+            document.getElementById('set-api-url').value = s.apiUrl || '';
+            document.getElementById('set-api-key').value = s.apiKey || '';
 
             const modelInfoEl = document.getElementById('set-printer-model-info');
-            if (modelInfoEl) {
-                if (NiimbotB3SDriver.isConnected()) {
-                    const pInfo = NiimbotB3SDriver.getProtocolInfo();
-                    const idStr = pInfo.modelId ? `，Model ID ${pInfo.modelId}` : '';
-                    modelInfoEl.textContent = `目前連線：${NiimbotB3SDriver.getDeviceName()}（自動識別：${pInfo.label}${idStr}）`;
-                } else {
-                    modelInfoEl.textContent = '尚未連線。連線時會自動偵測新版 B3S (B1) 或舊版 B3S (D110) 協議，無需手動切換。';
-                }
+            if (NiimbotB3SDriver.isConnected()) {
+                const proto = NiimbotB3SDriver.getProtocolInfo();
+                const idText = proto.modelId ? `（Model ID: ${proto.modelId}）` : '';
+                modelInfoEl.textContent = `目前連線：${NiimbotB3SDriver.getDeviceName()} · 已自動啟用 ${proto.label}${idText}`;
+            } else {
+                modelInfoEl.textContent = '尚未連線。連線時會自動偵測新版 B3S (B1) 或舊版 B3S (D110) 協議，無需手動切換。';
             }
 
             renderCustomSitesList();
@@ -3185,192 +3211,223 @@
         }
 
         function saveSettingsFromUI() {
-            appState.settings = {
-                ...appState.settings,
-                printSpeed: document.getElementById('set-print-speed').value,
-                density: Number(document.getElementById('set-density').value || 3),
-                offsetX: Math.max(-20, Math.min(20, Number(document.getElementById('set-offset-x').value || 0))),
-                offsetY: Math.max(-20, Math.min(20, Number(document.getElementById('set-offset-y').value || 0))),
-                apiUrl: document.getElementById('set-api-url').value.trim(),
-                apiKey: document.getElementById('set-api-key').value.trim()
+            const clamp = (val, min, max, fallback) => {
+                const n = Number(val);
+                if (!Number.isFinite(n)) return fallback;
+                return Math.max(min, Math.min(max, Math.round(n)));
             };
+
+            appState.settings.printSpeed = document.getElementById('set-print-speed').value === 'fast' ? 'fast' : 'normal';
+            appState.settings.density = clamp(document.getElementById('set-density').value, 1, 5, 3);
+            appState.settings.offsetX = clamp(document.getElementById('set-offset-x').value, -20, 20, 0);
+            appState.settings.offsetY = clamp(document.getElementById('set-offset-y').value, -20, 20, 0);
+            appState.settings.apiUrl = document.getElementById('set-api-url').value.trim();
+            appState.settings.apiKey = document.getElementById('set-api-key').value.trim();
+
             DieselStore.save(appState);
             updateNetworkBadge();
         }
 
         function renderCustomSitesList() {
-            const box = document.getElementById('custom-sites-list');
+            const container = document.getElementById('custom-sites-list');
             const list = appState.customSites || [];
             if (!list.length) {
-                box.innerHTML = `<div style="font-size:10px; color:var(--text-muted); text-align:center; padding:6px;">尚未自訂額外地盤（預設已內置 50 個中國建築地盤）</div>`;
+                container.innerHTML = `<p class="hint-text" style="margin-top:2px;">目前尚未新增自訂地盤代碼（已內置 50 個中國建築地盤）。</p>`;
                 return;
             }
-            box.innerHTML = list.map(s => `
+            container.innerHTML = list.map(item => `
                 <div class="custom-site-item">
                     <div class="custom-site-meta">
-                        <span style="font-weight:800; color:#6ee7b7;">${escapeHtml(s.code)} · ${escapeHtml(s.clientName)}</span>
-                        <span style="color:#d4d4d8; font-size:10px;">${escapeHtml(s.siteName)}${s.contractNo ? ` (${escapeHtml(s.contractNo)})` : ''}</span>
+                        <strong style="color:#6ee7b7;">${escapeHtml(item.code)} · ${escapeHtml(item.clientName || '未填客戶')}</strong>
+                        <span style="color:#d4d4d8; font-size:10px;">${escapeHtml(item.siteName)}${item.contractNo ? ' (' + escapeHtml(item.contractNo) + ')' : ''}</span>
                     </div>
-                    <button type="button" class="btn btn-secondary btn-sm" style="color:#f87171; padding:2px 8px; min-height:24px;" onclick="deleteCustomSite('${escapeHtml(s.code)}')">刪除</button>
+                    <button type="button" class="btn btn-secondary btn-sm" style="color:#f87171; min-height:24px; padding:2px 8px; font-size:10px;" onclick="deleteCustomSite('${escapeHtml(item.code)}')">刪除</button>
                 </div>
             `).join('');
         }
 
         function addCustomSite() {
-            const code = document.getElementById('new-site-code').value.trim().toUpperCase();
-            const clientName = document.getElementById('new-site-client').value.trim();
-            const contractNo = document.getElementById('new-site-contract').value.trim().toUpperCase();
-            const siteName = document.getElementById('new-site-location').value.trim();
+            const codeEl = document.getElementById('new-site-code');
+            const clientEl = document.getElementById('new-site-client');
+            const contractEl = document.getElementById('new-site-contract');
+            const locEl = document.getElementById('new-site-location');
+
+            const code = codeEl.value.trim().toUpperCase();
+            const clientName = clientEl.value.trim();
+            const contractNo = contractEl.value.trim().toUpperCase();
+            const siteName = locEl.value.trim();
 
             if (!code || !siteName) {
-                showModal('資料未齊全', '請至少填寫「代碼」及「項目名稱 / 地點地址」。');
+                showModal('資料未齊全', '請至少填寫「地盤代碼」同「項目名稱 / 地點地址」。');
                 return;
             }
 
             const existingIdx = (appState.customSites || []).findIndex(s => s.code.toUpperCase() === code);
-            const item = { code, clientName, contractNo, siteName };
+            const entry = { code, clientName, contractNo, siteName };
+
             if (existingIdx >= 0) {
-                appState.customSites[existingIdx] = item;
+                appState.customSites[existingIdx] = entry;
             } else {
-                appState.customSites = [...(appState.customSites || []), item];
+                appState.customSites.push(entry);
             }
 
             DieselStore.save(appState);
             populateSiteDatalist();
             renderCustomSitesList();
-            document.getElementById('new-site-code').value = '';
-            document.getElementById('new-site-location').value = '';
-            showModal('已儲存地盤代碼', `已儲存「${code}」(${clientName || '自訂客戶'})，日後輸入代碼即可自動帶出。`);
+
+            codeEl.value = '';
+            locEl.value = '';
+
+            // 如果目前入油畫面正好輸入咗同一個代碼，即時更新顯示
+            if ((appState.jobInfo.siteCode || '').toUpperCase() === code) {
+                handleSiteCodeInput(code);
+            }
+            showModal('已儲存地盤代碼', `代碼「${code}」已加入本機地盤庫。`);
         }
 
         function deleteCustomSite(code) {
-            appState.customSites = (appState.customSites || []).filter(s => s.code.toUpperCase() !== code.toUpperCase());
+            const upper = String(code || '').toUpperCase();
+            appState.customSites = (appState.customSites || []).filter(s => s.code.toUpperCase() !== upper);
             DieselStore.save(appState);
             populateSiteDatalist();
             renderCustomSitesList();
         }
 
         function exportJsonBackup() {
-            const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            const stamp = new Date().toISOString().slice(0, 10);
-            link.href = url;
-            link.download = `FuelAI_備份_${stamp}.json`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
+            try {
+                const nowTag = formatDateDDMMYYYY(new Date()).replace(/\//g, '');
+                const payload = JSON.stringify(appState, null, 2);
+                const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+                triggerDownload(blob, `FuelAI_Backup_${nowTag}.json`);
+            } catch (err) {
+                showModal('匯出失敗', err.message || '無法產生備份檔案。');
+            }
         }
 
         function importJsonBackup(event) {
-            const file = event.target.files && event.target.files[0];
-            event.target.value = '';
+            const file = event && event.target && event.target.files ? event.target.files[0] : null;
             if (!file) return;
             const reader = new FileReader();
             reader.onload = () => {
                 try {
                     const parsed = JSON.parse(String(reader.result || ''));
                     appState = DieselStore.normalize(parsed);
+                    reprintTargetOrder = null;
                     DieselStore.save(appState);
                     populateSiteDatalist();
                     syncJobInputsFromState();
                     refreshOperationUI();
                     renderCustomSitesList();
+                    updateNetworkBadge();
                     closeSettingsModal();
-                    showModal('還原成功', `已成功還原備份（包含 ${appState.orders.length} 筆歷史訂單）。`);
-                } catch (e) {
-                    showModal('匯入失敗', '檔案格式無效，請確認選擇的是 FuelAI 匯出的 JSON 備份檔。');
+                    showModal('還原成功', `已匯入 ${appState.orders.length} 筆歷史訂單與 ${appState.current.length} 筆目前記錄。`);
+                } catch (err) {
+                    showModal('匯入失敗', '備份檔案格式不正確或已損毀。');
+                } finally {
+                    event.target.value = '';
                 }
             };
-            reader.readAsText(file);
+            reader.readAsText(file, 'utf-8');
+        }
+
+        function csvEscape(value) {
+            const str = String(value == null ? '' : value);
+            if (/[",\r\n]/.test(str)) {
+                return `"${str.replace(/"/g, '""')}"`;
+            }
+            return str;
         }
 
         function exportCsvReport() {
             if (!appState.orders.length) {
-                showModal('提示', '尚無歷史完結訂單可供匯出 CSV。');
+                showModal('提示', '目前尚無已完結的歷史訂單可供匯出。');
                 return;
             }
-            const csvCell = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-            const headers = ['訂單編號', '日期時間', '地盤代碼', '客戶名稱', '合約編號', '地點', '產品', '交貨車牌', '序號', '機身編號', '入油量(L)', '累計油錶(L)', '訂單總台數', '訂單總升數(L)'];
-            const lines = [headers.map(csvCell).join(',')];
+            const headers = [
+                '訂單編號', '日期時間', '客戶名稱', '合約編號', '地盤代碼', '地點',
+                '產品', '交貨車牌', '機身編號', '單機入油量(L)', '累計油錶(L)',
+                '本次總升數(L)', '本次機械數', '同步狀態'
+            ];
+            const lines = [headers.map(csvEscape).join(',')];
 
-            appState.orders.forEach(o => {
-                const prodDisplay = formatProductDisplay(o.product, o.clientName);
-                (o.records || []).forEach((r, idx) => {
+            appState.orders.forEach(order => {
+                const dateText = formatDateTimeShort(order.createdAt);
+                const locText = formatDisplayLocation(order.siteCode, order.siteName);
+                const prodText = formatProductDisplay(order.product, order.clientName);
+                const syncText = order.synced ? '已同步' : '未同步';
+                order.records.forEach(r => {
                     lines.push([
-                        o.orderId,
-                        formatDateTimeShort(o.createdAt),
-                        o.siteCode || '',
-                        o.clientName || '',
-                        o.contractNo || '',
-                        o.siteName || '',
-                        prodDisplay,
-                        o.vehiclePlate || '',
-                        idx + 1,
+                        order.orderId,
+                        dateText,
+                        order.clientName,
+                        order.contractNo,
+                        order.siteCode,
+                        locText,
+                        prodText,
+                        order.vehiclePlate,
                         r.machineId,
                         DieselStore.formatLiters(r.liters),
                         DieselStore.formatLiters(r.cumulativeTotal),
-                        o.machineCount || o.records.length,
-                        DieselStore.formatLiters(o.totalLiters)
-                    ].map(csvCell).join(','));
+                        DieselStore.formatLiters(order.totalLiters),
+                        order.machineCount,
+                        syncText
+                    ].map(csvEscape).join(','));
                 });
             });
 
-            const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            const stamp = new Date().toISOString().slice(0, 10);
-            link.href = url;
-            link.download = `FuelAI_交貨報表_${stamp}.csv`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
+            const nowTag = formatDateDDMMYYYY(new Date()).replace(/\//g, '');
+            const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+            triggerDownload(blob, `FuelAI_Report_${nowTag}.csv`);
         }
 
         async function syncOrdersToCompany() {
-            const apiUrl = (appState.settings.apiUrl || '').trim();
+            saveSettingsFromUI();
+            const apiUrl = appState.settings.apiUrl;
             if (!apiUrl) {
-                showModal('未設定公司系統網址', '目前為純離線模式。日後如有公司 ERP / Webhook API 網址，填入上方欄位即可一鍵同步未上傳訂單。');
+                showModal('未設定公司系統網址', '目前為純離線模式。日後如有公司 ERP / Webhook 網址，填入上方欄位即可一鍵同步未上傳訂單。');
                 return;
             }
             const unsynced = appState.orders.filter(o => !o.synced);
             if (!unsynced.length) {
-                showModal('無需同步', '全部歷史訂單已經完成同步。');
-                return;
-            }
-            if (!navigator.onLine) {
-                showModal('離線狀態', '手機目前無網絡連線，請回到有訊號位置再同步。');
+                showModal('同步狀態', '所有歷史訂單均已同步完成，沒有待上傳項目。');
                 return;
             }
 
             const btn = document.getElementById('btn-sync-erp');
             btn.disabled = true;
-            btn.textContent = `同步中 (${unsynced.length} 筆)...`;
+            btn.textContent = `同步中 (${unsynced.length} 單)...`;
 
             try {
                 const headers = { 'Content-Type': 'application/json' };
                 if (appState.settings.apiKey) {
                     headers['Authorization'] = `Bearer ${appState.settings.apiKey}`;
                 }
-                const resp = await fetch(apiUrl, {
+                const response = await fetch(apiUrl, {
                     method: 'POST',
                     headers,
-                    body: JSON.stringify({ source: 'FuelAI', orders: unsynced })
+                    body: JSON.stringify({
+                        source: 'FuelAI',
+                        version: 2,
+                        exportedAt: new Date().toISOString(),
+                        orders: unsynced.map(o => ({
+                            ...o,
+                            productDisplay: formatProductDisplay(o.product, o.clientName)
+                        }))
+                    })
                 });
-                if (!resp.ok) throw new Error(`伺服器回應錯誤 (HTTP ${resp.status})`);
-
-                const nowIso = new Date().toISOString();
+                if (!response.ok) {
+                    throw new Error(`伺服器回應錯誤 (HTTP ${response.status})`);
+                }
                 const syncedIds = new Set(unsynced.map(o => o.orderId));
+                const syncedAt = new Date().toISOString();
                 appState.orders = appState.orders.map(o =>
-                    syncedIds.has(o.orderId) ? { ...o, synced: true, syncedAt: nowIso } : o
+                    syncedIds.has(o.orderId) ? { ...o, synced: true, syncedAt } : o
                 );
                 DieselStore.save(appState);
                 if (currentTab === 'history') renderHistoryTab();
                 showModal('同步成功', `已成功上傳 ${unsynced.length} 筆交貨訂單至公司系統！`);
             } catch (err) {
-                showModal('同步失敗', err.message || '無法連接公司系統伺服器，資料仍安全保存在手機本機。');
+                showModal('同步失敗', `${err.message || '無法連線至公司系統'}\n\n資料仍安全保存在手機本機，稍後有網絡時可重試。`);
             } finally {
                 btn.disabled = false;
                 btn.textContent = '立即同步未上傳訂單';
@@ -3378,7 +3435,7 @@
         }
 
         /* =========================================================================
-         * 10. 自訂彈窗系統（禁用原生 alert / confirm）
+         * 10. 通用提示與確認彈窗（不使用 alert / confirm）
          * ========================================================================= */
         function showModal(title, message) {
             dismissKeyboard();
@@ -3386,7 +3443,9 @@
             content.innerHTML = `
                 <div class="modal-icon">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                        <circle cx="12" cy="12" r="10"/>
+                        <line x1="12" y1="8" x2="12" y2="12"/>
+                        <line x1="12" y1="16" x2="12.01" y2="16"/>
                     </svg>
                 </div>
                 <h3 class="modal-title">${escapeHtml(title)}</h3>
@@ -3400,9 +3459,11 @@
             dismissKeyboard();
             const content = document.getElementById('modal-content');
             content.innerHTML = `
-                <div class="modal-icon" style="background:rgba(220,38,38,0.14); border-color:rgba(239,68,68,0.4); color:#f87171;">
+                <div class="modal-icon">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+                        <line x1="12" y1="17" x2="12.01" y2="17"/>
                     </svg>
                 </div>
                 <h3 class="modal-title">${escapeHtml(title)}</h3>
@@ -3424,26 +3485,35 @@
         }
 
         /* =========================================================================
-         * 11. 初始化入口
+         * 11. 初始化事件綁定
          * ========================================================================= */
-        window.addEventListener('online', updateNetworkBadge);
-        window.addEventListener('offline', updateNetworkBadge);
-        window.addEventListener('DOMContentLoaded', () => {
+        document.addEventListener('DOMContentLoaded', () => {
             populateSiteDatalist();
             syncJobInputsFromState();
             refreshOperationUI();
             updateNetworkBadge();
 
-            // 支援在入油量輸入框按鍵盤 Enter 直接下一部機
-            const amountInput = document.getElementById('op-amount');
-            if (amountInput) {
-                amountInput.addEventListener('keydown', e => {
+            // 支援在入油量輸入框按鍵盤確認鍵直接登記下一部機
+            const amountEl = document.getElementById('op-amount');
+            if (amountEl) {
+                amountEl.addEventListener('keydown', e => {
                     if (e.key === 'Enter') {
                         e.preventDefault();
                         nextMachine();
                     }
                 });
             }
+
+            // 點擊彈窗外背景關閉設定面板
+            const settingsBackdrop = document.getElementById('settings-modal');
+            if (settingsBackdrop) {
+                settingsBackdrop.addEventListener('click', e => {
+                    if (e.target === settingsBackdrop) closeSettingsModal();
+                });
+            }
+
+            window.addEventListener('online', updateNetworkBadge);
+            window.addEventListener('offline', updateNetworkBadge);
         });
     </script>
 </body>
