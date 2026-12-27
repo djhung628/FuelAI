@@ -818,7 +818,7 @@
             padding: 2px 0;
             font-size: 12px;
             line-height: 1.2;
-            font-weight: 800;
+            font-weight: 600;
             color: #0f172a;
         }
         .receipt-columns.receipt-dense .receipt-row {
@@ -863,9 +863,38 @@
         }
         .receipt-row.receipt-heading {
             border-bottom: 1.5px solid #0f172a;
-            font-weight: 900;
+            font-weight: 700;
             padding-bottom: 3px;
             margin-bottom: 3px;
+        }
+        .receipt-footer {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            font-size: 9px;
+            font-weight: 700;
+            color: #334155;
+            padding-top: 3px;
+        }
+
+        /* 封面總單（第 1 頁）預覽樣式：放大上方資料字體、冒號垂直對齊、適度收細下方數量字體 */
+        .cover-preview {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+            color: #0f172a;
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif;
+        }
+        .cover-lines {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            flex: 1;
+            gap: 2px;
+            font-size: 12.5px;
+            line-height: 1.22;
+            font-weight: 600;
         }
         .receipt-footer {
             display: flex;
@@ -945,7 +974,7 @@
         }
         .cover-row.highlight {
             font-size: 11.5px;
-            font-weight: 800;
+            font-weight: 700;
             line-height: 1.22;
             flex: 1;
             min-width: 0;
@@ -3067,21 +3096,21 @@
             const totalLiters = DieselStore.formatLiters(DieselStore.calcTotalLiters(target.records));
             const machineCount = target.records.length;
 
-            // 上方資訊列（放大字體並將冒號垂直對齊）
+            // 上方資訊列（放大字體並將冒號垂直對齊，適中字重避免熱感筆畫黐埋）
             const topRows = [
-                { label: '客戶', value: clientText, size: 26, weight: 900, wrap: false },
-                ...(contractText ? [{ label: '合約編號', value: contractText, size: 24, weight: 800, wrap: false }] : []),
-                { label: '地點', value: locationText, size: 24, weight: 800, wrap: true },
-                { label: '產品', value: productText, size: 24, weight: 800, wrap: false },
-                { label: '交貨車牌', value: plateText, size: 24, weight: 800, wrap: false },
-                { label: '交貨日期', value: dateText, size: 24, weight: 800, wrap: false }
+                { label: '客戶', value: clientText, size: 26, weight: 700, wrap: false },
+                ...(contractText ? [{ label: '合約編號', value: contractText, size: 24, weight: 600, wrap: false }] : []),
+                { label: '地點', value: locationText, size: 24, weight: 600, wrap: true },
+                { label: '產品', value: productText, size: 24, weight: 600, wrap: false },
+                { label: '交貨車牌', value: plateText, size: 24, weight: 600, wrap: false },
+                { label: '交貨日期', value: dateText, size: 24, weight: 600, wrap: false }
             ];
 
             ctx.fillStyle = '#000000';
             ctx.textBaseline = 'alphabetic';
 
             // 計算 4 字標題寬度作為統一冒號對齊基準
-            ctx.font = `800 24px ${fontFamily}`;
+            ctx.font = `600 24px ${fontFamily}`;
             const labelColW = ctx.measureText('合約編號').width;
             const colonW = ctx.measureText('：').width;
             const valueX = xLeft + labelColW + colonW;
@@ -3126,7 +3155,7 @@
 
             // 中間分隔線
             ctx.strokeStyle = '#000000';
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 1.8;
             ctx.beginPath();
             ctx.moveTo(xLeft, dividerY);
             ctx.lineTo(xRight, dividerY);
@@ -3134,7 +3163,7 @@
 
             // 下方總數區（適度收細字體，冒號對齊，頁碼齊底）
             const sumSize = 21;
-            ctx.font = `800 ${sumSize}px ${fontFamily}`;
+            ctx.font = `700 ${sumSize}px ${fontFamily}`;
             const sumLabelW = ctx.measureText('本次入油數量').width;
             const sumColonW = ctx.measureText('：').width;
             const sumValX = xLeft + sumLabelW + sumColonW;
@@ -3142,23 +3171,23 @@
             const sumY1 = dividerY + 30;
             const sumY2 = dividerY + 60;
 
-            drawJustifiedLabel(ctx, '本次入油數量', xLeft, sumY1, sumLabelW, 800, sumSize, fontFamily);
-            ctx.font = `800 ${sumSize}px ${fontFamily}`;
+            drawJustifiedLabel(ctx, '本次入油數量', xLeft, sumY1, sumLabelW, 700, sumSize, fontFamily);
+            ctx.font = `700 ${sumSize}px ${fontFamily}`;
             ctx.textAlign = 'left';
             ctx.fillText('：', xLeft + sumLabelW, sumY1);
-            drawFittedText(ctx, `${totalLiters} 公升`, sumValX, sumY1, xRight - sumValX, 900, sumSize, 16, fontFamily, 'left');
+            drawFittedText(ctx, `${totalLiters} 公升`, sumValX, sumY1, xRight - sumValX, 700, sumSize, 16, fontFamily, 'left');
 
-            drawJustifiedLabel(ctx, '入油機械數量', xLeft, sumY2, sumLabelW, 800, sumSize, fontFamily);
-            ctx.font = `800 ${sumSize}px ${fontFamily}`;
+            drawJustifiedLabel(ctx, '入油機械數量', xLeft, sumY2, sumLabelW, 700, sumSize, fontFamily);
+            ctx.font = `700 ${sumSize}px ${fontFamily}`;
             ctx.textAlign = 'left';
             ctx.fillText('：', xLeft + sumLabelW, sumY2);
 
             const pageText = `第 1 頁 / 共 ${totalPages} 頁`;
-            ctx.font = `800 15px ${fontFamily}`;
+            ctx.font = `700 15px ${fontFamily}`;
             const pageW = ctx.measureText(pageText).width;
-            drawFittedText(ctx, `${machineCount} 部`, sumValX, sumY2, (xRight - pageW - 10) - sumValX, 900, sumSize, 16, fontFamily, 'left');
+            drawFittedText(ctx, `${machineCount} 部`, sumValX, sumY2, (xRight - pageW - 10) - sumValX, 700, sumSize, 16, fontFamily, 'left');
 
-            ctx.font = `800 15px ${fontFamily}`;
+            ctx.font = `700 15px ${fontFamily}`;
             ctx.textAlign = 'right';
             ctx.fillText(pageText, xRight, sumY2);
         }
@@ -3187,20 +3216,20 @@
             ctx.textBaseline = 'alphabetic';
 
             if (!isDual) {
-                // 1–7 部機械：單欄特大粗體 + 表頭底線 + 序號垂直對齊
+                // 1–7 部機械：單欄大字 + 表頭底線 + 序號垂直對齊
                 const marginX = 14;
                 const xLeft = marginX + offsetX;
                 const xRight = width - marginX + offsetX;
                 const headerY = 28 + offsetY;
                 const lineY = headerY + 9;
 
-                ctx.font = `900 22px ${fontFamily}`;
+                ctx.font = `700 22px ${fontFamily}`;
                 ctx.textAlign = 'left';
                 ctx.fillText('機身編號', xLeft, headerY);
                 ctx.textAlign = 'right';
                 ctx.fillText('數量(L)', xRight, headerY);
 
-                ctx.lineWidth = 2.2;
+                ctx.lineWidth = 2;
                 ctx.beginPath();
                 ctx.moveTo(xLeft, lineY);
                 ctx.lineTo(xRight, lineY);
@@ -3209,29 +3238,29 @@
                 const fontSize = chunk.length <= 5 ? 28 : 26;
                 const rowH = chunk.length <= 5 ? 42 : 35;
                 const firstRowY = lineY + fontSize + 8;
-                const numColW = measureIndexColWidth(ctx, chunk, startNum, 800, fontSize, fontFamily);
+                const numColW = measureIndexColWidth(ctx, chunk, startNum, 600, fontSize, fontFamily);
                 const numGap = 6;
                 const nameX = xLeft + numColW + numGap;
 
                 chunk.forEach((r, idx) => {
                     const y = firstRowY + idx * rowH;
                     const litersStr = `${DieselStore.formatLiters(r.liters)} L`;
-                    ctx.font = `900 ${fontSize}px ${fontFamily}`;
+                    ctx.font = `700 ${fontSize}px ${fontFamily}`;
                     const litersW = ctx.measureText(litersStr).width;
                     ctx.textAlign = 'right';
                     ctx.fillText(litersStr, xRight, y);
 
                     // 序號右對齊至固定寬度，機身編號統一對齊起點
-                    ctx.font = `800 ${fontSize}px ${fontFamily}`;
+                    ctx.font = `600 ${fontSize}px ${fontFamily}`;
                     ctx.textAlign = 'right';
                     ctx.fillText(`${startNum + idx}.`, xLeft + numColW, y);
 
                     const nameMaxW = Math.max(40, (xRight - litersW - 14) - nameX);
-                    drawFittedText(ctx, r.machineId, nameX, y, nameMaxW, 800, fontSize, 16, fontFamily, 'left');
+                    drawFittedText(ctx, r.machineId, nameX, y, nameMaxW, 600, fontSize, 16, fontFamily, 'left');
                 });
 
                 const footerTextY = height - 8 + offsetY;
-                ctx.font = `800 15px ${fontFamily}`;
+                ctx.font = `700 15px ${fontFamily}`;
                 ctx.textAlign = 'right';
                 ctx.fillText(`第 ${pageIndex + 1} 頁 / 共 ${totalPages} 頁`, xRight, footerTextY);
                 return;
@@ -3267,17 +3296,17 @@
 
             columns.forEach(col => {
                 const colRight = col.x + colW;
-                const numColW = measureIndexColWidth(ctx, col.items, col.offset, 800, itemFontSize, fontFamily);
+                const numColW = measureIndexColWidth(ctx, col.items, col.offset, 600, itemFontSize, fontFamily);
                 const nameX = col.x + numColW + numGap;
 
                 // 表頭 + 表頭底線
-                ctx.font = `900 ${headerSize}px ${fontFamily}`;
+                ctx.font = `700 ${headerSize}px ${fontFamily}`;
                 ctx.textAlign = 'left';
                 ctx.fillText('機身編號', col.x, headerY);
                 ctx.textAlign = 'right';
                 ctx.fillText('數量(L)', colRight, headerY);
 
-                ctx.lineWidth = 2;
+                ctx.lineWidth = 1.8;
                 ctx.beginPath();
                 ctx.moveTo(col.x, lineY);
                 ctx.lineTo(colRight, lineY);
@@ -3288,21 +3317,21 @@
                     const y = firstRowY + idx * rowH;
                     const litersStr = `${DieselStore.formatLiters(r.liters)}L`;
                     const litersMaxW = Math.floor(colW * 0.36);
-                    drawFittedText(ctx, litersStr, colRight, y, litersMaxW, 900, itemFontSize, 15, fontFamily, 'right');
+                    drawFittedText(ctx, litersStr, colRight, y, litersMaxW, 700, itemFontSize, 15, fontFamily, 'right');
                     const actualLitersW = Math.min(litersMaxW, ctx.measureText(litersStr).width);
 
-                    ctx.font = `800 ${itemFontSize}px ${fontFamily}`;
+                    ctx.font = `600 ${itemFontSize}px ${fontFamily}`;
                     ctx.textAlign = 'right';
                     ctx.fillText(`${col.offset + idx}.`, col.x + numColW, y);
 
                     const nameMaxW = Math.max(36, (colRight - actualLitersW - 6) - nameX);
-                    drawFittedText(ctx, r.machineId, nameX, y, nameMaxW, 800, itemFontSize, 14, fontFamily, 'left');
+                    drawFittedText(ctx, r.machineId, nameX, y, nameMaxW, 600, itemFontSize, 14, fontFamily, 'left');
                 });
             });
 
             // 頁尾（無橫線，只保留頁碼）
             const footerTextY = height - 6 + offsetY;
-            ctx.font = `800 15px ${fontFamily}`;
+            ctx.font = `700 15px ${fontFamily}`;
             ctx.textAlign = 'right';
             ctx.fillText(`第 ${pageIndex + 1} 頁 / 共 ${totalPages} 頁`, width - marginX + offsetX, footerTextY);
         }
