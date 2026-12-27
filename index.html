@@ -793,23 +793,23 @@
             flex-shrink: 0;
             white-space: nowrap;
         }
-        .receipt-heading {
+        .receipt-row.receipt-heading {
+            border-bottom: 1.5px solid #0f172a;
             font-weight: 900;
-            margin-bottom: 2px;
+            padding-bottom: 3px;
+            margin-bottom: 3px;
         }
         .receipt-footer {
             display: flex;
             justify-content: flex-end;
             align-items: center;
-            gap: 6px;
-            margin-top: 4px;
-            padding-top: 2px;
             font-size: 9px;
             font-weight: 800;
-            color: #0f172a;
+            color: #334155;
+            padding-top: 3px;
         }
 
-        /* 封面總單（第 1 頁）預覽樣式：放大上方資料字體、適度收細下方數量字體 */
+        /* 封面總單（第 1 頁）預覽樣式：放大上方資料字體、冒號垂直對齊、適度收細下方數量字體 */
         .cover-preview {
             display: flex;
             flex-direction: column;
@@ -828,12 +828,31 @@
             line-height: 1.22;
             font-weight: 800;
         }
-        .cover-line {
+        .cover-row {
+            display: flex;
+            align-items: flex-start;
+            min-width: 0;
+        }
+        .cover-label {
+            width: 4em;
+            flex-shrink: 0;
+            display: inline-flex;
+            justify-content: space-between;
+        }
+        .cover-label.wide {
+            width: 6em;
+        }
+        .cover-colon {
+            flex-shrink: 0;
+        }
+        .cover-val {
+            flex: 1;
+            min-width: 0;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .cover-line.wrap-2 {
+        .cover-val.wrap-2 {
             white-space: normal;
             display: -webkit-box;
             -webkit-line-clamp: 2;
@@ -856,10 +875,12 @@
             align-items: baseline;
             gap: 6px;
         }
-        .cover-line.highlight {
+        .cover-row.highlight {
             font-size: 11.5px;
             font-weight: 800;
             line-height: 1.22;
+            flex: 1;
+            min-width: 0;
         }
         .cover-page-num {
             font-size: 9px;
@@ -1046,8 +1067,8 @@
 
                     <div class="form-grid-2">
                         <div class="input-group">
-                            <label class="section-label" for="op-site-code">地盤代碼</label>
-                            <input type="text" id="op-site-code" list="site-code-datalist" class="field-input compact" placeholder="如：BJZ / CED" autocomplete="off" oninput="handleSiteCodeInput(this.value)">
+                            <label class="section-label" for="op-site-code">地盤代碼 / 客戶 地點</label>
+                            <input type="text" id="op-site-code" list="site-code-datalist" class="field-input compact" placeholder="如：BJZ 或 聯創 東涌" autocomplete="off" oninput="handleSiteCodeInput(this.value)">
                             <datalist id="site-code-datalist"></datalist>
                         </div>
                         <div class="input-group">
@@ -2193,6 +2214,8 @@
         let currentPreviewPage = 0;    // 0 = 第 1 張交貨總單；1..N = 機械明細頁
         let manualFieldsForceOpen = false;
         let isPrinting = false;
+        let isSiteCodeComposing = false;
+        let lastSiteInputMode = 'empty'; // 'empty' | 'matched' | 'parsed' | 'typing'
 
         function escapeHtml(value) {
             return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
@@ -2230,16 +2253,54 @@
             return DEFAULT_SITES.find(s => s.code.toUpperCase() === code) || null;
         }
 
-        function formatDisplayLocation(siteCode, siteName) {
-            const code = String(siteCode || '').trim().toUpperCase();
-            const name = String(siteName || '').trim();
-            if (code && name) {
-                if (name.toUpperCase().startsWith(code + '-') || name.toUpperCase().startsWith(code + ' ')) {
-                    return name;
-                }
-                return `${code}-${name}`;
+        function isPureSiteCode(text) {
+            return /^[A-Z0-9_-]{2,12}$/.test(String(text || '').trim().toUpperCase());
+        }
+
+        // 自動拆解手動輸入之「客戶 地點」（支援半形/全形空格、-、/、逗號、頓號）
+        function parseFreeformSiteText(text) {
+            const trimmed = String(text || '').trim();
+            if (!trimmed) return null;
+            const match = trimmed.match(/^([^\s\-－\/／,，、]+)[\s\-－\/／,，、]+(.+)$/);
+            if (!match) return null;
+            return {
+                clientName: match[1].trim(),
+                siteName: match[2].trim()
+            };
+        }
+
+        function resolveClientName(clientName, siteCode, siteName) {
+            const direct = String(clientName || '').trim();
+            if (direct) return direct;
+            if (!String(siteName || '').trim()) {
+                const parsed = parseFreeformSiteText(siteCode);
+                if (parsed && parsed.clientName) return parsed.clientName;
             }
-            return name || code || '';
+            return '';
+        }
+
+        function formatDisplayLocation(siteCode, siteName) {
+            const rawCode = String(siteCode || '').trim();
+            const upperCode = rawCode.toUpperCase();
+            const name = String(siteName || '').trim();
+
+            if (name) {
+                const isRegistered = Boolean(lookupSiteByCode(upperCode));
+                // 只有「已建檔代碼」或「純英數短代碼」先加「代碼-」前綴，避免重複拼接手動輸入之客戶名稱
+                if (upperCode && (isRegistered || isPureSiteCode(upperCode))) {
+                    if (name.toUpperCase().startsWith(upperCode + '-') || name.toUpperCase().startsWith(upperCode + ' ')) {
+                        return name;
+                    }
+                    return `${upperCode}-${name}`;
+                }
+                return name;
+            }
+
+            const parsed = parseFreeformSiteText(rawCode);
+            if (parsed && parsed.siteName) {
+                return parsed.siteName;
+            }
+            return rawCode || '';
         }
 
         function formatDateDDMMYYYY(dateInput) {
@@ -2288,27 +2349,59 @@
         }
 
         function handleSiteCodeInput(rawValue) {
-            const codeInput = document.getElementById('op-site-code');
-            const upper = String(rawValue || '').toUpperCase();
-            if (codeInput && codeInput.value !== upper) {
-                codeInput.value = upper;
-            }
-            const trimmed = upper.trim();
-            appState.jobInfo.siteCode = trimmed;
+            if (isSiteCodeComposing) return;
 
-            const matched = lookupSiteByCode(trimmed);
+            const codeInput = document.getElementById('op-site-code');
+            const rawStr = String(rawValue == null ? '' : rawValue);
+            const trimmed = rawStr.trim();
+
+            // 只有純英數代碼才自動轉大寫，避免干擾中文輸入與空格分隔
+            if (codeInput && /^[a-z0-9_-]+$/i.test(rawStr)) {
+                const upper = rawStr.toUpperCase();
+                if (codeInput.value !== upper) codeInput.value = upper;
+            }
+
+            const matched = lookupSiteByCode(trimmed.toUpperCase());
             if (matched) {
+                appState.jobInfo.siteCode = matched.code;
                 appState.jobInfo.clientName = matched.clientName || '';
                 appState.jobInfo.contractNo = matched.contractNo || '';
                 appState.jobInfo.siteName = matched.siteName || '';
                 manualFieldsForceOpen = false;
+                lastSiteInputMode = 'matched';
             } else if (!trimmed) {
+                appState.jobInfo.siteCode = '';
                 appState.jobInfo.clientName = '';
                 appState.jobInfo.contractNo = '';
                 appState.jobInfo.siteName = '';
+                lastSiteInputMode = 'empty';
+            } else {
+                const parsed = parseFreeformSiteText(trimmed);
+                appState.jobInfo.siteCode = isPureSiteCode(trimmed) ? trimmed.toUpperCase() : trimmed;
+                if (parsed) {
+                    appState.jobInfo.clientName = parsed.clientName;
+                    appState.jobInfo.siteName = parsed.siteName;
+                    appState.jobInfo.contractNo = '';
+                    lastSiteInputMode = 'parsed';
+                } else {
+                    if (lastSiteInputMode === 'matched' || lastSiteInputMode === 'parsed') {
+                        appState.jobInfo.contractNo = '';
+                        appState.jobInfo.siteName = '';
+                    }
+                    // 若包含中文字（例如先打了「聯創」尚未打空格），先暫填客戶名稱
+                    if (/[\u4e00-\u9fff]/.test(trimmed)) {
+                        appState.jobInfo.clientName = trimmed;
+                        appState.jobInfo.contractNo = '';
+                    } else {
+                        appState.jobInfo.clientName = '';
+                        appState.jobInfo.contractNo = '';
+                        appState.jobInfo.siteName = '';
+                    }
+                    lastSiteInputMode = 'typing';
+                }
             }
 
-            syncJobInputsFromState();
+            syncJobInputsFromState(false);
             persistAndSyncUI();
         }
 
@@ -2329,7 +2422,10 @@
             const contractEl = document.getElementById('op-contract-no');
             const siteNameEl = document.getElementById('op-site-name');
 
-            if (codeEl) appState.jobInfo.siteCode = codeEl.value.trim().toUpperCase();
+            if (codeEl) {
+                const rawCode = codeEl.value.trim();
+                appState.jobInfo.siteCode = isPureSiteCode(rawCode) ? rawCode.toUpperCase() : rawCode;
+            }
             if (plateEl) appState.jobInfo.vehiclePlate = plateEl.value.trim().toUpperCase();
             if (clientEl) appState.jobInfo.clientName = clientEl.value.trim();
             if (contractEl) appState.jobInfo.contractNo = contractEl.value.trim().toUpperCase();
@@ -2338,11 +2434,15 @@
             persistAndSyncUI();
         }
 
-        function syncJobInputsFromState() {
+        function syncJobInputsFromState(forceAll = false) {
             const j = appState.jobInfo;
             const setVal = (id, val) => {
                 const el = document.getElementById(id);
-                if (el && el.value !== val) el.value = val || '';
+                if (!el) return;
+                // 避免在用戶打字（特別是輸入空格或中文）時覆寫正在輸入的欄位
+                if (!forceAll && el === document.activeElement) return;
+                const next = val || '';
+                if (el.value !== next) el.value = next;
             };
             setVal('op-site-code', j.siteCode);
             setVal('op-vehicle-plate', j.vehiclePlate);
@@ -2517,7 +2617,8 @@
                         appState = DieselStore.finishDelivery(appState);
                         reprintTargetOrder = null;
                         manualFieldsForceOpen = false;
-                        syncJobInputsFromState();
+                        lastSiteInputMode = 'empty';
+                        syncJobInputsFromState(true);
                         persistAndSyncUI();
                         showModal('交貨已完成', '訂單已安全保存至「歷史記錄」（可隨時重印），現已準備為下一個客戶入油。');
                     } catch (e) {
@@ -2658,12 +2759,13 @@
          * ========================================================================= */
         function getActivePrintTarget() {
             if (reprintTargetOrder) {
+                const resolvedClient = resolveClientName(reprintTargetOrder.clientName, reprintTargetOrder.siteCode, reprintTargetOrder.siteName);
                 return {
                     isHistory: true,
                     orderId: reprintTargetOrder.orderId,
                     createdAt: reprintTargetOrder.createdAt,
                     siteCode: reprintTargetOrder.siteCode || '',
-                    clientName: reprintTargetOrder.clientName || '',
+                    clientName: resolvedClient,
                     contractNo: reprintTargetOrder.contractNo || '',
                     siteName: reprintTargetOrder.siteName || '',
                     product: reprintTargetOrder.product || PRODUCT_OPTIONS[0].label,
@@ -2671,12 +2773,13 @@
                     records: reprintTargetOrder.records || []
                 };
             }
+            const resolvedClient = resolveClientName(appState.jobInfo.clientName, appState.jobInfo.siteCode, appState.jobInfo.siteName);
             return {
                 isHistory: false,
                 orderId: 'CURRENT',
                 createdAt: new Date().toISOString(),
                 siteCode: appState.jobInfo.siteCode || '',
-                clientName: appState.jobInfo.clientName || '',
+                clientName: resolvedClient,
                 contractNo: appState.jobInfo.contractNo || '',
                 siteName: appState.jobInfo.siteName || '',
                 product: appState.jobInfo.product || PRODUCT_OPTIONS[0].label,
@@ -2727,7 +2830,7 @@
             if (currentPreviewPage < 0) currentPreviewPage = 0;
 
             indicator.textContent = `${currentPreviewPage + 1}/${totalPages}`;
-            // 第 1 頁：交貨總單（放大並均勻填滿標籤版面）
+            // 第 1 頁：交貨總單（放大並均勻填滿標籤版面，冒號垂直對齊）
             if (currentPreviewPage === 0) {
                 pageTypeHint.textContent = '第 1 頁：交貨總單（按右箭咀預覽機械明細頁）';
                 const productText = formatProductDisplay(target.product, target.clientName);
@@ -2735,20 +2838,29 @@
                 const totalL = DieselStore.calcTotalLiters(target.records);
                 const dateStr = formatDateDDMMYYYY(target.createdAt);
 
+                const buildAlignedRow = (label, valueText, opts = {}) => {
+                    const charsHtml = Array.from(label).map(ch => `<span>${escapeHtml(ch)}</span>`).join('');
+                    const labelCls = opts.wide ? 'cover-label wide' : 'cover-label';
+                    const valCls = opts.valClass ? `cover-val ${opts.valClass}` : 'cover-val';
+                    const rowCls = opts.rowClass ? `cover-row ${opts.rowClass}` : 'cover-row';
+                    const valStyle = opts.valStyle ? ` style="${opts.valStyle}"` : '';
+                    return `<div class="${rowCls}"><span class="${labelCls}">${charsHtml}</span><span class="cover-colon">：</span><span class="${valCls}"${valStyle}>${escapeHtml(valueText)}</span></div>`;
+                };
+
                 preview.innerHTML = `
                     <div class="cover-preview">
                         <div class="cover-lines">
-                            <div class="cover-line" style="font-weight:800;">客戶：${escapeHtml(target.clientName || '—')}</div>
-                            ${target.contractNo ? `<div class="cover-line">合約編號：${escapeHtml(target.contractNo)}</div>` : ''}
-                            <div class="cover-line wrap-2">地點：${escapeHtml(locText)}</div>
-                            <div class="cover-line">產品：${escapeHtml(productText)}</div>
-                            <div class="cover-line">交貨車牌：${escapeHtml(target.vehiclePlate || '—')}</div>
-                            <div class="cover-line">交貨日期：${escapeHtml(dateStr)}</div>
+                            ${buildAlignedRow('客戶', target.clientName || '—', { valStyle: 'font-weight:900;' })}
+                            ${target.contractNo ? buildAlignedRow('合約編號', target.contractNo) : ''}
+                            ${buildAlignedRow('地點', locText, { valClass: 'wrap-2' })}
+                            ${buildAlignedRow('產品', productText)}
+                            ${buildAlignedRow('交貨車牌', target.vehiclePlate || '—')}
+                            ${buildAlignedRow('交貨日期', dateStr)}
                             <div class="cover-divider"></div>
                             <div class="cover-bottom-block">
-                                <div class="cover-line highlight">本次入油數量：${DieselStore.formatLiters(totalL)} 公升</div>
+                                ${buildAlignedRow('本次入油數量', `${DieselStore.formatLiters(totalL)} 公升`, { wide: true, rowClass: 'highlight' })}
                                 <div class="cover-bottom-last">
-                                    <div class="cover-line highlight">入油機械數量：${target.records.length} 部</div>
+                                    ${buildAlignedRow('入油機械數量', `${target.records.length} 部`, { wide: true, rowClass: 'highlight' })}
                                     <span class="cover-page-num">第 1 頁 / 共 ${totalPages} 頁</span>
                                 </div>
                             </div>
@@ -2798,9 +2910,7 @@
             updateReceiptPreview();
         }
 
-        // -------------------- Canvas 高清繪製（203 DPI） --------------------
         function getCanvasDimensions() {
-            // 203 dpi ≈ 8 dots/mm：60×40mm = 480×320 dots，55×40mm = 440×320 dots
             const is55 = appState.settings.labelSize === '55x40';
             return {
                 width: is55 ? 440 : 480,
@@ -2808,23 +2918,16 @@
             };
         }
 
-        function drawFittedText(ctx, text, x, y, maxWidth, baseSize, weight = '700') {
-            let size = baseSize;
-            while (size >= 12) {
-                ctx.font = `${weight} ${size}px -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif`;
-                if (ctx.measureText(text).width <= maxWidth) break;
-                size -= 1;
-            }
-            ctx.fillText(text, x, y);
-        }
-
         function wrapTextLines(ctx, text, maxWidth, maxLines = 2) {
-            const chars = Array.from(String(text || ''));
+            const raw = String(text || '').trim();
+            if (!raw) return ['—'];
+            const chars = Array.from(raw);
             const lines = [];
             let current = '';
+
             for (let i = 0; i < chars.length; i++) {
-                const test = current + chars[i];
-                if (ctx.measureText(test).width > maxWidth && current) {
+                const next = current + chars[i];
+                if (ctx.measureText(next).width > maxWidth && current.length > 0) {
                     lines.push(current);
                     current = chars[i];
                     if (lines.length === maxLines - 1) {
@@ -2836,11 +2939,45 @@
                         return lines;
                     }
                 } else {
-                    current = test;
+                    current = next;
                 }
             }
             if (current) lines.push(current);
-            return lines;
+            return lines.slice(0, maxLines);
+        }
+
+        function drawFittedText(ctx, text, x, y, maxWidth, baseSize, weight = '800') {
+            const fontFamily = '-apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif';
+            const str = String(text || '');
+            let size = baseSize;
+            ctx.font = `${weight} ${size}px ${fontFamily}`;
+            while (ctx.measureText(str).width > maxWidth && size > 13) {
+                size -= 1;
+                ctx.font = `${weight} ${size}px ${fontFamily}`;
+            }
+            let display = str;
+            while (ctx.measureText(display).width > maxWidth && display.length > 2) {
+                display = display.slice(0, -2) + '…';
+            }
+            const yOffset = Math.round((baseSize - size) / 2);
+            ctx.fillText(display, x, y + yOffset);
+        }
+
+        function drawJustifiedLabel(ctx, labelText, x, y, boxWidth) {
+            const chars = Array.from(String(labelText || ''));
+            if (!chars.length) return;
+            if (chars.length === 1) {
+                ctx.fillText(chars[0], x, y);
+                return;
+            }
+            const widths = chars.map(ch => ctx.measureText(ch).width);
+            const totalCharsW = widths.reduce((sum, w) => sum + w, 0);
+            const gap = (boxWidth - totalCharsW) / (chars.length - 1);
+            let curX = x;
+            for (let i = 0; i < chars.length; i++) {
+                ctx.fillText(chars[i], curX, y);
+                curX += widths[i] + gap;
+            }
         }
 
         function renderCoverToCanvas(ctx, target, totalPages, width, height) {
@@ -2859,10 +2996,13 @@
             const fontFamily = '-apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif';
             const hasContract = Boolean(target.contractNo && target.contractNo.trim());
 
-            // 試算地點是否需 2 行折行：放大上方客戶/合約/地點等資料，適度收細下方總數
+            // 先依 4 字標題欄寬試算地點是否需 2 行折行，確保所有冒號精準對齊一條直線
             const probeSize = hasContract ? 25 : 27;
             ctx.font = `800 ${probeSize}px ${fontFamily}`;
-            const locLines = wrapTextLines(ctx, `地點：${displayLoc}`, innerW, 2);
+            const probeLabelW = Math.ceil(ctx.measureText('合約編號').width);
+            const probeColonW = Math.ceil(ctx.measureText('：').width);
+            const probeValW = Math.max(120, innerW - probeLabelW - probeColonW);
+            const locLines = wrapTextLines(ctx, displayLoc, probeValW, 2);
             const isLocTwoLines = locLines.length > 1;
 
             const infoSize = hasContract ? (isLocTwoLines ? 22 : 25) : (isLocTwoLines ? 24 : 27);
@@ -2871,36 +3011,54 @@
             const locLineGap = infoSize + 3;
             const highlightSize = hasContract ? (isLocTwoLines ? 21 : 22) : (isLocTwoLines ? 22 : 23);
 
+            // 計算統一標題欄寬、冒號位置與數值起始 X 座標
+            ctx.font = `800 ${infoSize}px ${fontFamily}`;
+            const labelColW = Math.ceil(ctx.measureText('合約編號').width);
+            const colonW = Math.ceil(ctx.measureText('：').width);
+            const colonX = padX + labelColW;
+            const valueX = colonX + colonW;
+            const valueMaxW = Math.max(120, width - padX - valueX);
+
+            const drawTopField = (label, value, rowY, valSize = infoSize, valWeight = '800') => {
+                ctx.font = `800 ${infoSize}px ${fontFamily}`;
+                drawJustifiedLabel(ctx, label, padX, rowY, labelColW);
+                ctx.fillText('：', colonX, rowY);
+                const valY = valSize > infoSize ? rowY - 1 : rowY;
+                drawFittedText(ctx, value, valueX, valY, valueMaxW, valSize, valWeight);
+            };
+
             let y = 8;
 
-            // 1. 客戶（放大加粗）
-            drawFittedText(ctx, `客戶：${target.clientName || '—'}`, padX, y, innerW, clientSize, '900');
+            // 1. 客戶（標題與冒號跟齊直線，客戶名稱加粗放大）
+            drawTopField('客戶', target.clientName || '—', y, clientSize, '900');
             y += lineStep;
 
             // 2. 合約編號（如有）
             if (hasContract) {
-                drawFittedText(ctx, `合約編號：${target.contractNo}`, padX, y, innerW, infoSize, '800');
+                drawTopField('合約編號', target.contractNo, y);
                 y += lineStep;
             }
 
-            // 3. 地點（支援最多 2 行自動折行）
+            // 3. 地點（支援最多 2 行折行，第 2 行自動對齊內容左邊）
             ctx.font = `800 ${infoSize}px ${fontFamily}`;
-            const finalLocLines = wrapTextLines(ctx, `地點：${displayLoc}`, innerW, 2);
+            drawJustifiedLabel(ctx, '地點', padX, y, labelColW);
+            ctx.fillText('：', colonX, y);
+            const finalLocLines = wrapTextLines(ctx, displayLoc, valueMaxW, 2);
             finalLocLines.forEach((line, idx) => {
-                ctx.fillText(line, padX, y + idx * locLineGap);
+                ctx.fillText(line, valueX, y + idx * locLineGap);
             });
             y += finalLocLines.length > 1 ? (locLineGap * 2 + 4) : lineStep;
 
             // 4. 產品
-            drawFittedText(ctx, `產品：${productText}`, padX, y, innerW, infoSize, '800');
+            drawTopField('產品', productText, y);
             y += lineStep;
 
             // 5. 交貨車牌
-            drawFittedText(ctx, `交貨車牌：${target.vehiclePlate || '—'}`, padX, y, innerW, infoSize, '800');
+            drawTopField('交貨車牌', target.vehiclePlate || '—', y);
             y += lineStep;
 
             // 6. 交貨日期
-            drawFittedText(ctx, `交貨日期：${dateStr}`, padX, y, innerW, infoSize, '800');
+            drawTopField('交貨日期', dateStr, y);
             y += lineStep - 4;
 
             // 分隔線（自動居中於上方資料與下方數量區塊之間）
@@ -2915,15 +3073,26 @@
             ctx.lineTo(width - padX, dividerY);
             ctx.stroke();
 
-            // 7 & 8. 本次入油數量 & 入油機械數量（適度收細，與上方比例協調）
-            drawFittedText(ctx, `本次入油數量：${DieselStore.formatLiters(totalL)} 公升`, padX, bottomStartY, innerW, highlightSize, '800');
+            // 7 & 8. 本次入油數量 & 入油機械數量（6 字標題同樣精準對齊冒號）
+            ctx.font = `800 ${highlightSize}px ${fontFamily}`;
+            const bottomLabelW = Math.ceil(ctx.measureText('本次入油數量').width);
+            const bottomColonW = Math.ceil(ctx.measureText('：').width);
+            const bottomColonX = padX + bottomLabelW;
+            const bottomValueX = bottomColonX + bottomColonW;
+
+            drawJustifiedLabel(ctx, '本次入油數量', padX, bottomStartY, bottomLabelW);
+            ctx.fillText('：', bottomColonX, bottomStartY);
+            drawFittedText(ctx, `${DieselStore.formatLiters(totalL)} 公升`, bottomValueX, bottomStartY, Math.max(80, width - padX - bottomValueX), highlightSize, '800');
 
             const bottomY2 = bottomStartY + bottomRowGap;
             const pageLabel = `第 1/${totalPages} 頁`;
             ctx.font = `700 16px ${fontFamily}`;
             const pageLabelW = ctx.measureText(pageLabel).width + 10;
 
-            drawFittedText(ctx, `入油機械數量：${target.records.length} 部`, padX, bottomY2, innerW - pageLabelW, highlightSize, '800');
+            ctx.font = `800 ${highlightSize}px ${fontFamily}`;
+            drawJustifiedLabel(ctx, '入油機械數量', padX, bottomY2, bottomLabelW);
+            ctx.fillText('：', bottomColonX, bottomY2);
+            drawFittedText(ctx, `${target.records.length} 部`, bottomValueX, bottomY2, Math.max(60, width - padX - pageLabelW - bottomValueX), highlightSize, '800');
 
             // 右下角頁碼（與最後一行齊底）
             ctx.font = `700 16px ${fontFamily}`;
@@ -2944,29 +3113,36 @@
 
             const fontFamily = '-apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif';
             ctx.fillStyle = '#000000';
+            ctx.strokeStyle = '#000000';
             ctx.textBaseline = 'alphabetic';
 
-            // 單欄時依筆數動態放大（5 部以內用 28px 超大字體，6-7 部用 25px）；雙欄亦放大至 19px，且全部不畫橫線
+            // 單欄時依筆數動態放大（5 部以內用 28px 超大字體，6-7 部用 25px）；雙欄亦放大至 19px，僅表頭下加橫線
             const isFewSingle = columnCount === 1 && rows.length <= 5;
             const headerSize = columnCount === 1 ? 23 : 18;
             const itemSize = columnCount === 1 ? (isFewSingle ? 28 : 25) : 19;
-            const rowH = columnCount === 1 ? (isFewSingle ? 43 : 36) : 36;
+            const rowH = columnCount === 1 ? (isFewSingle ? 42 : 36) : 36;
 
             for (let col = 0; col < columnCount; col++) {
                 const xLeft = padX + col * (colW + colGap);
                 const xRight = xLeft + colW;
-                let y = 30;
+                let y = 28;
 
-                // 表頭（無橫線）
+                // 表頭＋表頭下方分隔橫線
                 ctx.font = `900 ${headerSize}px ${fontFamily}`;
                 ctx.textAlign = 'left';
                 ctx.fillText('機身編號', xLeft, y);
                 ctx.textAlign = 'right';
                 ctx.fillText('數量(L)', xRight, y);
 
-                y += 4;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(xLeft, y + 7);
+                ctx.lineTo(xRight, y + 7);
+                ctx.stroke();
 
-                // 機械列表（放大字體、不畫橫線）
+                y += 8;
+
+                // 機械列表（放大字體、行與行之間維持無橫線）
                 const slice = rows.slice(col * 7, col * 7 + 7);
                 slice.forEach((item, rIdx) => {
                     const globalIdx = detailIndex * perPage + col * 7 + rIdx + 1;
@@ -3315,7 +3491,7 @@
                     reprintTargetOrder = null;
                     DieselStore.save(appState);
                     populateSiteDatalist();
-                    syncJobInputsFromState();
+                    syncJobInputsFromState(true);
                     refreshOperationUI();
                     renderCustomSitesList();
                     updateNetworkBadge();
@@ -3488,10 +3664,32 @@
          * 11. 初始化事件綁定
          * ========================================================================= */
         document.addEventListener('DOMContentLoaded', () => {
+            // 修正舊暫存中若已直接輸入「客戶 地點」而未拆開的情況
+            if (!appState.jobInfo.clientName && !appState.jobInfo.siteName && appState.jobInfo.siteCode) {
+                const parsed = parseFreeformSiteText(appState.jobInfo.siteCode);
+                if (parsed) {
+                    appState.jobInfo.clientName = parsed.clientName;
+                    appState.jobInfo.siteName = parsed.siteName;
+                    DieselStore.save(appState);
+                }
+            }
+
             populateSiteDatalist();
-            syncJobInputsFromState();
+            syncJobInputsFromState(true);
             refreshOperationUI();
             updateNetworkBadge();
+
+            // 處理中文輸入法組字事件，避免組字期間中斷拆字
+            const siteCodeEl = document.getElementById('op-site-code');
+            if (siteCodeEl) {
+                siteCodeEl.addEventListener('compositionstart', () => {
+                    isSiteCodeComposing = true;
+                });
+                siteCodeEl.addEventListener('compositionend', () => {
+                    isSiteCodeComposing = false;
+                    handleSiteCodeInput(siteCodeEl.value);
+                });
+            }
 
             // 支援在入油量輸入框按鍵盤確認鍵直接登記下一部機
             const amountEl = document.getElementById('op-amount');
