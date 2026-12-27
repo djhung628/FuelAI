@@ -744,7 +744,7 @@
             color: #0f172a;
             border: 1.5px dashed #71717a;
             border-radius: 10px;
-            padding: 10px 12px;
+            padding: 8px 10px;
             box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
             display: flex;
             flex-direction: column;
@@ -760,7 +760,7 @@
         .receipt-columns {
             display: grid;
             grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-            gap: 10px;
+            gap: 8px;
         }
         .receipt-columns.receipt-single {
             grid-template-columns: minmax(0, 1fr);
@@ -772,16 +772,21 @@
             display: flex;
             justify-content: space-between;
             align-items: baseline;
-            gap: 4px;
-            padding: 2.5px 0;
-            font-size: 11px;
-            line-height: 1.25;
+            gap: 3px;
+            padding: 2px 0;
+            font-size: 12px;
+            line-height: 1.2;
             font-weight: 800;
             color: #0f172a;
         }
+        .receipt-columns.receipt-dense .receipt-row {
+            font-size: 11.5px;
+            padding: 1.5px 0;
+        }
         .receipt-single .receipt-row {
-            font-size: 14px;
-            padding: 3px 0;
+            font-size: 13.5px;
+            line-height: 1.22;
+            padding: 2.5px 0;
         }
         .receipt-row > span:first-child {
             min-width: 0;
@@ -1332,10 +1337,18 @@
             <div class="settings-section">
                 <div class="settings-section-title">精臣 B3S 打印機微調（自動識別新版 / 舊版）</div>
                 <div class="setting-row">
+                    <span>多份列印順序</span>
+                    <select id="set-print-order" class="mini-select" onchange="saveSettingsFromUI()">
+                        <option value="collated">順頁分套 (1→2→3，推薦)</option>
+                        <option value="grouped">同頁連印 (1-1→2-2，最快)</option>
+                    </select>
+                </div>
+                <div class="setting-row">
                     <span>列印傳輸速度</span>
                     <select id="set-print-speed" class="mini-select" onchange="saveSettingsFromUI()">
-                        <option value="normal">標準防掉包（推薦）</option>
-                        <option value="fast">高速模式（較快）</option>
+                        <option value="normal">標準提速（推薦）</option>
+                        <option value="fast">極速模式</option>
+                        <option value="safe">超穩防斷行</option>
                     </select>
                 </div>
                 <p class="hint-text" id="set-printer-model-info" style="margin-top:-4px;">尚未連線。連線時會自動偵測新版 B3S (B1) 或舊版 B3S (D110) 協議，無需手動切換。</p>
@@ -1508,6 +1521,7 @@
                         offsetX: 0,
                         offsetY: 0,
                         printSpeed: 'normal',
+                        printOrder: 'collated',
                         apiUrl: '',
                         apiKey: ''
                     }
@@ -1590,7 +1604,8 @@
                         density: Math.min(5, Math.max(1, Number(s.density || 3))),
                         offsetX: Math.max(-20, Math.min(20, Number(s.offsetX || 0))),
                         offsetY: Math.max(-20, Math.min(20, Number(s.offsetY || 0))),
-                        printSpeed: s.printSpeed === 'fast' ? 'fast' : 'normal',
+                        printSpeed: ['fast', 'safe', 'normal'].includes(s.printSpeed) ? s.printSpeed : 'normal',
+                        printOrder: s.printOrder === 'grouped' ? 'grouped' : 'collated',
                         apiUrl: String(s.apiUrl || ''),
                         apiKey: String(s.apiKey || '')
                     }
@@ -1678,99 +1693,89 @@
 
                 return {
                     ...state,
-                    current: [],
-                    orders: [...state.orders, order],
                     jobInfo: {
-                        ...state.jobInfo,
                         siteCode: '',
                         clientName: '',
                         contractNo: '',
-                        siteName: ''
-                    }
+                        siteName: '',
+                        product: state.jobInfo.product || PRODUCT_OPTIONS[0].label,
+                        vehiclePlate: state.jobInfo.vehiclePlate || ''
+                    },
+                    current: [],
+                    orders: [order, ...state.orders]
+                };
+            }
+
+            function undoLast(state) {
+                if (!state.current.length) return { state, removed: null };
+                const removed = state.current[state.current.length - 1];
+                return {
+                    state: { ...state, current: state.current.slice(0, -1) },
+                    removed
                 };
             }
 
             return {
                 ITEMS_PER_DETAIL_PAGE,
+                createEmptyState,
                 calcTotalLiters,
                 formatLiters,
                 normalize,
                 load,
                 save,
                 addRecord,
-                finishDelivery
+                finishDelivery,
+                undoLast
             };
         })();
 
         /* =========================================================================
-         * 2. 精臣 B3S 藍牙打印驅動 (自動識別新版 B1 & 舊版 D110 — 支援 Android Chrome & iPhone Bluefy)
+         * 2. 精臣 B3S 藍牙打印驅動（全自動識別新版 B1 / 舊版 D110 + 原生多頁高速連印）
          * ========================================================================= */
         const NiimbotB3SDriver = (() => {
-            const PRIMARY_SERVICE_UUID = 'e7810a71-73ae-499d-8c15-faa9aef0c3f2';
-            const PRIMARY_CHAR_UUID = 'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f';
-            // 兼容新舊版精臣 / BLE 透傳晶片常用服務 UUID
-            const CANDIDATE_SERVICES = [
-                PRIMARY_SERVICE_UUID,
-                '0000fee7-0000-1000-8000-00805f9b34fb',
-                '0000ff00-0000-1000-8000-00805f9b34fb',
+            const SERVICE_UUIDS = [
+                'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
                 '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+                '0000fee7-0000-1000-8000-00805f9b34fb',
                 '0000ffe0-0000-1000-8000-00805f9b34fb',
-                '000018f0-0000-1000-8000-00805f9b34fb'
+                '0000ff00-0000-1000-8000-00805f9b34fb'
             ];
 
-            // 已知舊版 B3S Model ID（行 D110 協議）；其餘新版 B3S (262 / 272 / 275 等) 行 B1 協議
-            const OLD_B3S_MODEL_IDS = new Set([256, 260]);
-            const NEW_B3S_MODEL_IDS = new Set([262, 272, 275]);
-
-            const ERROR_MAP = {
-                0x01: '機蓋未關好，請合緊打印機蓋。',
-                0x02: '缺紙或未偵測到標籤紙。',
-                0x03: '打印機電量過低，請充電。',
-                0x04: '電池異常。',
-                0x05: '列印已手動停止。',
-                0x06: '資料傳輸異常。',
-                0x07: '打印頭過熱，請稍等冷卻。',
-                0x08: '走紙異常，請重新裝紙。',
-                0x09: '打印機忙碌中，請稍後再試。',
-                0x0A: '未偵測到打印頭。',
-                0x0B: '環境溫度過低。',
-                0x0C: '打印頭未鎖緊。',
-                0x13: '非支援標籤紙 / RFID 讀取異常。'
-            };
-
             let device = null;
-            let writeChar = null;
+            let characteristic = null;
             let notifyChar = null;
             let rxBuffer = [];
             let pendingWaiter = null;
-            let lastPrintError = null;
-            let lastReportedPageIndex = 0;
-            let onDisconnectCallback = null;
-            let detectedProtocol = 'B1'; // 'B1' (新版) | 'D110' (舊版)
+            let protocolMode = 'B1'; // 'B1' (新版) | 'D110' (舊版)
             let detectedModelId = null;
 
-            function sleep(ms) {
-                return new Promise(resolve => setTimeout(resolve, ms));
+            const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+            function buildPacket(cmd, payload = [0x01], prefixByte = null) {
+                const data = Array.from(payload);
+                let checksum = cmd ^ data.length;
+                for (let i = 0; i < data.length; i++) checksum ^= data[i];
+                const frame = [0x55, 0x55, cmd, data.length, ...data, checksum & 0xff, 0xaa, 0xaa];
+                if (prefixByte !== null) frame.unshift(prefixByte);
+                return new Uint8Array(frame);
             }
 
-            function buildPacket(cmd, payload = []) {
-                const data = payload instanceof Uint8Array ? Array.from(payload) : payload;
-                const len = data.length;
-                let checksum = cmd ^ len;
-                for (let i = 0; i < len; i++) checksum ^= data[i];
-                return new Uint8Array([0x55, 0x55, cmd, len, ...data, checksum & 0xFF, 0xAA, 0xAA]);
+            function handleNotifications(event) {
+                const value = event.target.value;
+                for (let i = 0; i < value.byteLength; i++) {
+                    rxBuffer.push(value.getUint8(i));
+                }
+                parseIncomingPackets();
             }
 
-            function parseRxBuffer() {
+            function parseIncomingPackets() {
                 while (rxBuffer.length >= 7) {
-                    const headIdx = rxBuffer.findIndex((b, idx) => b === 0x55 && rxBuffer[idx + 1] === 0x55);
-                    if (headIdx === -1) {
+                    const startIdx = rxBuffer.findIndex((_, idx) => rxBuffer[idx] === 0x55 && rxBuffer[idx + 1] === 0x55);
+                    if (startIdx === -1) {
                         rxBuffer = rxBuffer.slice(-1);
                         return;
                     }
-                    if (headIdx > 0) {
-                        rxBuffer = rxBuffer.slice(headIdx);
-                    }
+                    if (startIdx > 0) rxBuffer.splice(0, startIdx);
                     if (rxBuffer.length < 7) return;
 
                     const cmd = rxBuffer[2];
@@ -1778,181 +1783,99 @@
                     const totalLen = 2 + 1 + 1 + len + 1 + 2;
                     if (rxBuffer.length < totalLen) return;
 
-                    const tailOk = rxBuffer[totalLen - 2] === 0xAA && rxBuffer[totalLen - 1] === 0xAA;
-                    if (!tailOk) {
-                        rxBuffer = rxBuffer.slice(2);
-                        continue;
+                    if (rxBuffer[totalLen - 2] === 0xaa && rxBuffer[totalLen - 1] === 0xaa) {
+                        const data = rxBuffer.slice(4, 4 + len);
+                        rxBuffer.splice(0, totalLen);
+                        if (pendingWaiter && pendingWaiter.expectedIds.includes(cmd)) {
+                            const waiter = pendingWaiter;
+                            pendingWaiter = null;
+                            clearTimeout(waiter.timer);
+                            waiter.resolve({ cmd, data });
+                        }
+                    } else {
+                        rxBuffer.splice(0, 2);
                     }
+                }
+            }
 
-                    const payload = rxBuffer.slice(4, 4 + len);
-                    const rxChecksum = rxBuffer[4 + len];
-                    let calcChecksum = cmd ^ len;
-                    for (let i = 0; i < len; i++) calcChecksum ^= payload[i];
-
-                    rxBuffer = rxBuffer.slice(totalLen);
-                    if ((calcChecksum & 0xFF) !== rxChecksum) continue;
-
-                    // 打印機主動上報錯誤 (0xDB)
-                    if (cmd === 0xDB && payload.length >= 1) {
-                        const errCode = payload[0];
-                        lastPrintError = ERROR_MAP[errCode] || `打印機回報錯誤碼 (0x${errCode.toString(16)})`;
+            async function writeRaw(bytes) {
+                if (!characteristic) throw new Error('尚未連接藍牙打印機');
+                const chunkSize = 180;
+                for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+                    const slice = bytes.slice(offset, offset + chunkSize);
+                    if (characteristic.properties.writeWithoutResponse) {
+                        await characteristic.writeValueWithoutResponse(slice);
+                    } else {
+                        await characteristic.writeValue(slice);
                     }
+                }
+            }
 
-                    // 舊版機可能主動推送頁數完成回包 (0xE0)
-                    if (cmd === 0xE0 && payload.length >= 2) {
-                        lastReportedPageIndex = (payload[0] << 8) | payload[1];
+            async function sendCommand(cmd, payload, expectedIds = [], timeoutMs = 1500, prefixByte = null) {
+                const packet = buildPacket(cmd, payload, prefixByte);
+                if (!expectedIds || !expectedIds.length) {
+                    await writeRaw(packet);
+                    return null;
+                }
+                return new Promise((resolve) => {
+                    if (pendingWaiter) {
+                        clearTimeout(pendingWaiter.timer);
+                        pendingWaiter.resolve(null);
                     }
-
-                    if (pendingWaiter && (!pendingWaiter.expectCmd || pendingWaiter.expectCmd === cmd)) {
-                        const w = pendingWaiter;
+                    const timer = setTimeout(() => {
                         pendingWaiter = null;
-                        clearTimeout(w.timer);
-                        w.resolve({ cmd, payload: new Uint8Array(payload) });
-                    }
-                }
-            }
-
-            function handleNotify(event) {
-                const chunk = new Uint8Array(event.target.value.buffer);
-                for (let i = 0; i < chunk.length; i++) rxBuffer.push(chunk[i]);
-                if (rxBuffer.length > 1024) rxBuffer = rxBuffer.slice(-512);
-                parseRxBuffer();
-            }
-
-            async function writeRaw(packet) {
-                if (!writeChar) throw new Error('打印機未連線！');
-                const props = writeChar.properties || {};
-                if (props.writeWithoutResponse && typeof writeChar.writeValueWithoutResponse === 'function') {
-                    try {
-                        await writeChar.writeValueWithoutResponse(packet);
-                        return;
-                    } catch (_) {
-                        // 某些舊機或瀏覽器不支援無回應寫入時自動降級
-                    }
-                }
-                if (typeof writeChar.writeValueWithResponse === 'function') {
-                    await writeChar.writeValueWithResponse(packet);
-                } else if (typeof writeChar.writeValue === 'function') {
-                    await writeChar.writeValue(packet);
-                } else if (typeof writeChar.writeValueWithoutResponse === 'function') {
-                    await writeChar.writeValueWithoutResponse(packet);
-                } else {
-                    throw new Error('瀏覽器不支援藍牙寫入操作。');
-                }
-            }
-
-            async function sendRawAndWait(rawBytes, expectCmd = null, timeoutMs = 1500) {
-                let waitPromise = null;
-                if (expectCmd !== null) {
-                    waitPromise = new Promise((resolve, reject) => {
-                        const timer = setTimeout(() => {
-                            if (pendingWaiter && pendingWaiter.resolve === resolve) {
-                                pendingWaiter = null;
-                                reject(new Error(`打印機回應逾時 (等待 0x${expectCmd.toString(16)})`));
-                            }
-                        }, timeoutMs);
-                        pendingWaiter = { expectCmd, resolve, reject, timer };
+                        resolve(null);
+                    }, timeoutMs);
+                    pendingWaiter = { expectedIds, resolve, timer };
+                    writeRaw(packet).catch(() => {
+                        if (pendingWaiter && pendingWaiter.timer === timer) {
+                            clearTimeout(timer);
+                            pendingWaiter = null;
+                        }
+                        resolve(null);
                     });
-                }
-                await writeRaw(rawBytes);
-                return waitPromise ? await waitPromise : null;
+                });
             }
 
-            async function sendCmd(cmd, payload = [], expectCmd = null, timeoutMs = 1500) {
-                return await sendRawAndWait(buildPacket(cmd, payload), expectCmd, timeoutMs);
-            }
-
-            // 動態搜尋可用之精臣讀寫通道（同時支援標準 UUID 與舊版透傳通道）
-            async function resolveCharacteristics(server) {
-                // 1. 優先嘗試精臣標準服務與特徵值
-                try {
-                    const primarySvc = await server.getPrimaryService(PRIMARY_SERVICE_UUID);
-                    try {
-                        const primaryCh = await primarySvc.getCharacteristic(PRIMARY_CHAR_UUID);
-                        return { write: primaryCh, notify: primaryCh };
-                    } catch (_) {
-                        const chars = await primarySvc.getCharacteristics();
-                        const w = chars.find(c => c.properties && (c.properties.writeWithoutResponse || c.properties.write));
-                        const n = chars.find(c => c.properties && (c.properties.notify || c.properties.indicate));
-                        if (w && n) return { write: w, notify: n };
-                    }
-                } catch (_) {
-                    // 繼續檢查其他候選服務
-                }
-
-                // 2. 掃描其餘候選服務（兼容舊版精臣 / 獨立讀寫特徵值）
-                let services = [];
-                try {
-                    services = await server.getPrimaryServices();
-                } catch (_) {
-                    for (const uuid of CANDIDATE_SERVICES) {
-                        if (uuid === PRIMARY_SERVICE_UUID) continue;
-                        try {
-                            services.push(await server.getPrimaryService(uuid));
-                        } catch (__) {}
-                    }
-                }
-
-                for (const svc of services) {
-                    try {
-                        const chars = await svc.getCharacteristics();
-                        const combo = chars.find(c => c.properties && (c.properties.writeWithoutResponse || c.properties.write) && (c.properties.notify || c.properties.indicate));
-                        if (combo) return { write: combo, notify: combo };
-                        const w = chars.find(c => c.properties && (c.properties.writeWithoutResponse || c.properties.write));
-                        const n = chars.find(c => c.properties && (c.properties.notify || c.properties.indicate));
-                        if (w && n) return { write: w, notify: n };
-                    } catch (_) {}
-                }
-
-                throw new Error('找不到相容的精臣藍牙打印通道，請確認選擇的是 B3S 打印機。');
-            }
-
-            // 連線後自動探測 Model ID 與通訊協議（絕不因探測逾時而中斷連線）
-            async function autoDetectProtocol(deviceName) {
+            async function detectProtocol(deviceName) {
                 detectedModelId = null;
-                detectedProtocol = 'B1';
-                await sleep(150);
+                protocolMode = 'B1';
 
-                // 方法 1：查詢 PrinterInfo -> PrinterModelId (0x40 0x08 -> 0x48)
-                for (let attempt = 0; attempt < 2; attempt++) {
-                    try {
-                        rxBuffer = [];
-                        const resp = await sendCmd(0x40, [0x08], 0x48, 850);
-                        if (resp && resp.payload && resp.payload.length >= 1) {
-                            const modelId = resp.payload.length === 1
-                                ? (resp.payload[0] << 8)
-                                : ((resp.payload[0] << 8) | resp.payload[1]);
-                            detectedModelId = modelId;
-                            if (OLD_B3S_MODEL_IDS.has(modelId)) {
-                                detectedProtocol = 'D110';
-                            } else if (NEW_B3S_MODEL_IDS.has(modelId) || modelId >= 262) {
-                                detectedProtocol = 'B1';
-                            } else {
-                                detectedProtocol = 'D110';
-                            }
+                try {
+                    // 嘗試查詢 PrinterInfo(0x08 = ModelId) -> 回覆 0x48
+                    const resp = await sendCommand(0x40, [0x08], [0x48], 1000);
+                    if (resp && resp.data && resp.data.length >= 1) {
+                        const modelId = resp.data.length >= 2
+                            ? ((resp.data[0] << 8) | resp.data[1])
+                            : (resp.data[0] << 8);
+                        detectedModelId = modelId;
+                        // 已知舊版 B3S / B21_V1 / D110 系列 Model ID 範圍（如 256=0x0100, 260=0x0104, 512=0x0200 等）
+                        const oldIds = [256, 257, 258, 259, 260, 261, 512, 513, 514, 2304, 2305];
+                        if (oldIds.includes(modelId)) {
+                            protocolMode = 'D110';
                             return;
                         }
-                    } catch (_) {
-                        await sleep(120);
-                    }
-                }
-
-                // 方法 2：備援發送 Connect 握手包 (03 55 55 C1 01 01 C1 AA AA -> 0xC2) 判斷協議版本
-                try {
-                    rxBuffer = [];
-                    const connectFrame = new Uint8Array([0x03, 0x55, 0x55, 0xC1, 0x01, 0x01, 0xC1, 0xAA, 0xAA]);
-                    const resp = await sendRawAndWait(connectFrame, 0xC2, 850);
-                    if (resp && resp.payload && resp.payload.length >= 1) {
-                        const ver = resp.payload[0];
-                        detectedProtocol = ver === 0x01 ? 'D110' : 'B1';
+                        // 新版 B3S_P / B1 / B3S 2024+（如 262, 272, 275, 4096 等）
+                        protocolMode = 'B1';
                         return;
                     }
                 } catch (_) {}
 
-                // 方法 3：根據藍牙名稱作最後備援
-                const upperName = String(deviceName || '').toUpperCase();
-                if (upperName.includes('B3S_P') || upperName.includes('B3S_A') || upperName.includes('B1')) {
-                    detectedProtocol = 'B1';
+                // 若查詢逾時，改用 Connect (0xC1) 回覆或裝置名稱輔助判斷
+                try {
+                    const cResp = await sendCommand(0xc1, [0x01], [0xc2], 800, 0x03);
+                    if (cResp && cResp.data && cResp.data.length >= 1) {
+                        const code = cResp.data[0];
+                        protocolMode = (code === 0x01) ? 'D110' : 'B1';
+                        return;
+                    }
+                } catch (_) {}
+
+                const upper = String(deviceName || '').toUpperCase();
+                if (upper.includes('B3S_P') || upper.includes('B3S-P') || upper.includes('B1')) {
+                    protocolMode = 'B1';
+                } else {
+                    protocolMode = 'B1';
                 }
             }
 
@@ -1960,909 +1883,852 @@
                 if (!navigator.bluetooth) {
                     throw new Error('NO_WEB_BLUETOOTH');
                 }
-                onDisconnectCallback = onDisconnect;
-                rxBuffer = [];
-                lastPrintError = null;
-                lastReportedPageIndex = 0;
-
-                device = await navigator.bluetooth.requestDevice({
+                const dev = await navigator.bluetooth.requestDevice({
                     acceptAllDevices: true,
-                    optionalServices: CANDIDATE_SERVICES
+                    optionalServices: SERVICE_UUIDS
                 });
+
+                const server = await dev.gatt.connect();
+                let foundWrite = null;
+                let foundNotify = null;
+
+                for (const uuid of SERVICE_UUIDS) {
+                    try {
+                        const service = await server.getPrimaryService(uuid);
+                        const chars = await service.getCharacteristics();
+                        for (const ch of chars) {
+                            if (!foundWrite && (ch.properties.writeWithoutResponse || ch.properties.write)) {
+                                foundWrite = ch;
+                            }
+                            if (!foundNotify && (ch.properties.notify || ch.properties.indicate)) {
+                                foundNotify = ch;
+                            }
+                        }
+                        if (foundWrite) break;
+                    } catch (_) {
+                        // 嘗試下一個兼容服務 UUID
+                    }
+                }
+
+                if (!foundWrite) {
+                    try { dev.gatt.disconnect(); } catch (_) {}
+                    throw new Error('找不到精臣打印機藍牙通道，請確認選擇的是 B3S 裝置。');
+                }
+
+                device = dev;
+                characteristic = foundWrite;
+                notifyChar = foundNotify;
+                rxBuffer = [];
+
+                if (notifyChar) {
+                    try {
+                        await notifyChar.startNotifications();
+                        notifyChar.addEventListener('characteristicvaluechanged', handleNotifications);
+                    } catch (_) {}
+                }
 
                 device.addEventListener('gattserverdisconnected', () => {
-                    writeChar = null;
+                    characteristic = null;
                     notifyChar = null;
-                    if (onDisconnectCallback) onDisconnectCallback();
+                    if (typeof onDisconnect === 'function') onDisconnect();
                 });
 
-                const server = await device.gatt.connect();
-                const chars = await resolveCharacteristics(server);
-                writeChar = chars.write;
-                notifyChar = chars.notify;
-
-                await notifyChar.startNotifications();
-                notifyChar.addEventListener('characteristicvaluechanged', handleNotify);
-
-                const name = device.name || 'NIIMBOT B3S';
-                await autoDetectProtocol(name);
+                await sleep(120);
+                await detectProtocol(device.name || '');
 
                 return {
-                    name,
-                    protocol: detectedProtocol,
+                    name: device.name || '精臣 B3S',
+                    protocolMode,
                     modelId: detectedModelId
                 };
             }
 
             function isConnected() {
-                return Boolean(device && device.gatt && device.gatt.connected && writeChar);
-            }
-
-            function getDeviceName() {
-                return device ? (device.name || 'NIIMBOT B3S') : '';
+                return Boolean(device && device.gatt && device.gatt.connected && characteristic);
             }
 
             function getProtocolInfo() {
                 return {
-                    protocol: detectedProtocol,
+                    mode: protocolMode,
                     modelId: detectedModelId,
-                    label: detectedProtocol === 'D110' ? '舊版 B3S (D110 協議)' : '新版 B3S (B1 協議)'
+                    label: protocolMode === 'D110' ? '舊版 B3S (D110 協議)' : '新版 B3S (B1 協議)'
                 };
             }
 
-            // 計算 1bpp 行內三段黑點數 (C1, C2, C3)，符合精臣韌體計數規範
-            function countRowSegments(rowBytes) {
-                const segLen = Math.ceil(rowBytes.length / 3);
-                const counts = [0, 0, 0];
-                for (let i = 0; i < rowBytes.length; i++) {
-                    let b = rowBytes[i];
-                    if (b === 0) continue;
-                    let bits = 0;
-                    while (b) {
-                        b &= (b - 1);
-                        bits++;
+            function convertImageToRows(imageData) {
+                const { width, height, data } = imageData;
+                const bytesPerRow = Math.ceil(width / 8);
+                const rows = [];
+
+                for (let y = 0; y < height; y++) {
+                    const rowBytes = new Uint8Array(bytesPerRow);
+                    let blackCount = 0;
+                    const rowOffset = y * width * 4;
+                    for (let x = 0; x < width; x++) {
+                        const idx = rowOffset + x * 4;
+                        const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+                        if (lum < 175) {
+                            rowBytes[x >> 3] |= (0x80 >> (x & 7));
+                            blackCount++;
+                        }
                     }
-                    const segIdx = Math.min(2, Math.floor(i / segLen));
-                    counts[segIdx] = Math.min(255, counts[segIdx] + bits);
+                    rows.push({ isBlank: blackCount === 0, blackCount, bytes: rowBytes });
                 }
-                return counts;
+                return rows;
             }
 
-            function rowsEqual(a, b) {
-                if (!a || !b || a.length !== b.length) return false;
+            function sameBytes(a, b) {
+                if (a.length !== b.length) return false;
                 for (let i = 0; i < a.length; i++) {
                     if (a[i] !== b[i]) return false;
                 }
                 return true;
             }
 
-            function convertImageToRows(imageData) {
-                const width = imageData.width;
-                const height = imageData.height;
-                const bytesPerRow = Math.ceil(width / 8);
-                const rows = new Array(height);
-                for (let y = 0; y < height; y++) {
-                    const rowBytes = new Uint8Array(bytesPerRow);
-                    let hasBlack = false;
-                    for (let x = 0; x < width; x++) {
-                        const idx = (y * width + x) * 4;
-                        const lum = (imageData.data[idx] + imageData.data[idx + 1] + imageData.data[idx + 2]) / 3;
-                        if (lum < 150) {
-                            rowBytes[x >> 3] |= (0x80 >> (x & 7));
-                            hasBlack = true;
-                        }
+            function calcCountsSegment(rowBytes) {
+                const segSize = Math.ceil(rowBytes.length / 3);
+                const counts = [0, 0, 0];
+                for (let i = 0; i < rowBytes.length; i++) {
+                    let b = rowBytes[i];
+                    if (!b) continue;
+                    let c = 0;
+                    while (b) {
+                        b &= (b - 1);
+                        c++;
                     }
-                    rows[y] = hasBlack ? rowBytes : null;
+                    const seg = Math.min(2, Math.floor(i / segSize));
+                    counts[seg] = Math.min(255, counts[seg] + c);
                 }
-                return rows;
+                return counts;
             }
 
-            async function streamBitmapRows(rows, isOldProtocol, isFast) {
-                const height = rows.length;
-                // 精臣 BLE WriteWithoutResponse 必須每包獨立節流，切忌多包連射導致打印機緩衝區溢位而截斷下半張標籤
-                const perPacketDelay = isOldProtocol
-                    ? (isFast ? 14 : 20)
-                    : (isFast ? 10 : 15);
-                const breatherEvery = isOldProtocol ? 30 : 40;
-                const breatherDelay = isOldProtocol ? 40 : 30;
-                let sentCount = 0;
+            function buildCompressedRowPackets(rows) {
+                const packets = [];
+                let y = 0;
+                const total = rows.length;
 
-                for (let y = 0; y < height;) {
-                    if (lastPrintError) throw new Error(lastPrintError);
-
-                    const cur = rows[y];
-                    if (!cur) {
+                while (y < total) {
+                    if (rows[y].isBlank) {
                         let repeat = 1;
-                        while (y + repeat < height && !rows[y + repeat] && repeat < 100) {
+                        while (y + repeat < total && repeat < 255 && rows[y + repeat].isBlank) {
                             repeat++;
                         }
-                        await writeRaw(buildPacket(0x84, [(y >> 8) & 0xFF, y & 0xFF, repeat]));
+                        packets.push({
+                            isBlank: true,
+                            bytes: buildPacket(0x84, [(y >> 8) & 0xff, y & 0xff, repeat])
+                        });
                         y += repeat;
                     } else {
                         let repeat = 1;
-                        while (y + repeat < height && rowsEqual(cur, rows[y + repeat]) && repeat < 100) {
+                        while (
+                            y + repeat < total &&
+                            repeat < 255 &&
+                            !rows[y + repeat].isBlank &&
+                            sameBytes(rows[y].bytes, rows[y + repeat].bytes)
+                        ) {
                             repeat++;
                         }
-                        const [c1, c2, c3] = countRowSegments(cur);
-                        const payload = new Uint8Array(6 + cur.length);
-                        payload[0] = (y >> 8) & 0xFF;
-                        payload[1] = y & 0xFF;
+                        const [c1, c2, c3] = calcCountsSegment(rows[y].bytes);
+                        const payload = new Uint8Array(6 + rows[y].bytes.length);
+                        payload[0] = (y >> 8) & 0xff;
+                        payload[1] = y & 0xff;
                         payload[2] = c1;
                         payload[3] = c2;
                         payload[4] = c3;
                         payload[5] = repeat;
-                        payload.set(cur, 6);
-                        await writeRaw(buildPacket(0x85, payload));
+                        payload.set(rows[y].bytes, 6);
+                        packets.push({
+                            isBlank: false,
+                            bytes: buildPacket(0x85, payload)
+                        });
                         y += repeat;
                     }
-
-                    sentCount++;
-                    await sleep(perPacketDelay);
-                    if (sentCount % breatherEvery === 0) {
-                        await sleep(breatherDelay);
-                    }
                 }
+                return packets;
             }
 
-            async function pollPrintCompletion(copies, isFast) {
-                const pollInterval = isFast ? 220 : 300;
-                const maxPolls = 45 + copies * 28;
-                // 等待打印機開始出紙，避免首輪輪詢讀到上一頁殘留之完成狀態
-                await sleep(350);
-                for (let i = 0; i < maxPolls; i++) {
-                    if (lastPrintError) throw new Error(lastPrintError);
-                    if (lastReportedPageIndex >= copies) break;
-                    try {
-                        const resp = await sendCmd(0xA3, [0x01], 0xB3, 1200);
-                        if (resp && resp.payload && resp.payload.length >= 2) {
-                            const pageDone = (resp.payload[0] << 8) | resp.payload[1];
-                            if (pageDone >= copies) break;
+            async function waitForPrintFinish(targetTotalLabels, maxWaitMs = 15000) {
+                const start = Date.now();
+                let lastPageIdx = 0;
+                while (Date.now() - start < maxWaitMs) {
+                    const resp = await sendCommand(0xa3, [0x01], [0xb3], 600);
+                    if (resp && resp.data && resp.data.length >= 2) {
+                        const pageIdx = (resp.data[0] << 8) | resp.data[1];
+                        if (pageIdx >= targetTotalLabels) {
+                            await sleep(120);
+                            return;
                         }
-                    } catch (_) {
-                        // 單次輪詢逾時忽略，繼續下一次
+                        if (pageIdx > lastPageIdx) lastPageIdx = pageIdx;
                     }
-                    await sleep(pollInterval);
+                    await sleep(180);
                 }
             }
 
-            // 統一列印入口：自動依據已偵測之新舊協議執行對應序列
-            async function printPage(imageData, options = {}) {
-                if (!isConnected()) throw new Error('打印機未連線！');
+            async function printBatch(jobQueue, options = {}) {
+                if (!isConnected()) throw new Error('尚未連接藍牙打印機');
+                if (!jobQueue || !jobQueue.length) return;
 
-                const width = imageData.width;
-                const height = imageData.height;
                 const density = Math.min(5, Math.max(1, Number(options.density || 3)));
-                const copies = Math.min(20, Math.max(1, Number(options.copies || 1)));
-                const isFast = (options.printSpeed || 'normal') === 'fast';
-                const isOld = detectedProtocol === 'D110';
+                const speedMode = options.printSpeed || 'normal';
+                const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
 
-                lastPrintError = null;
-                lastReportedPageIndex = 0;
-                rxBuffer = [];
+                // 精調封包節奏（避免 BLE 無確認寫入塞爆 B3S 緩衝區截斷文字）
+                const pacing = speedMode === 'fast'
+                    ? { blankMs: 2, rowMs: 5, flushEvery: 48, flushMs: 22, endWaitMs: 120 }
+                    : speedMode === 'safe'
+                        ? { blankMs: 4, rowMs: 13, flushEvery: 30, flushMs: 45, endWaitMs: 220 }
+                        : { blankMs: 2, rowMs: 8, flushEvery: 40, flushMs: 30, endWaitMs: 160 };
 
-                const rows = convertImageToRows(imageData);
+                const totalLabels = jobQueue.reduce((sum, item) => sum + Math.max(1, Number(item.copies || 1)), 0);
+
+                // 預先壓縮不重複的頁面封包，多份順印直接重用
+                const packetCache = new WeakMap();
+                const getPacketsForJob = job => {
+                    if (packetCache.has(job.rows)) return packetCache.get(job.rows);
+                    const pkts = buildCompressedRowPackets(job.rows);
+                    packetCache.set(job.rows, pkts);
+                    return pkts;
+                };
+
+                await sendCommand(0x21, [density], [0x31], 1000);      // SetDensity
+                await sendCommand(0x23, [0x01], [0x33], 1000);         // SetLabelType (間隙紙)
+
+                if (protocolMode === 'D110') {
+                    await sendCommand(0x01, [0x01], [0x02], 1200);     // D110 PrintStart (1 byte)
+                } else {
+                    await sendCommand(
+                        0x01,
+                        [(totalLabels >> 8) & 0xff, totalLabels & 0xff, 0x00, 0x00, 0x00, 0x00, 0x00],
+                        [0x02],
+                        1200
+                    );                                                  // B1 PrintStart (7 bytes)
+                }
+
+                let printedSoFar = 0;
 
                 try {
-                    // 1. 設定濃度 (0x21) 與間隙標籤紙類型 (0x23)
-                    await sendCmd(0x21, [density], 0x31, 1500);
-                    await sendCmd(0x23, [0x01], 0x33, 1500);
+                    for (let idx = 0; idx < jobQueue.length; idx++) {
+                        const job = jobQueue[idx];
+                        const copies = Math.max(1, Number(job.copies || 1));
+                        onProgress(idx, jobQueue.length, job.meta || {});
 
-                    if (isOld) {
-                        // -------- 舊版 B3S (D110 協議：Model ID 256 / 260) --------
-                        // PrintStart (0x01, 1-byte)
-                        await sendCmd(0x01, [0x01], 0x02, 2000);
-                        // PrintClear (0x20) 清除緩衝，防止首張出白紙
-                        await sendCmd(0x20, [0x01], 0x30, 1500);
-                        // PageStart (0x03)
-                        await sendCmd(0x03, [0x01], 0x04, 1500);
-                        // SetPageSize (0x13, 4-byte): [rows(u16), cols(u16)]
-                        await sendCmd(0x13, [
-                            (height >> 8) & 0xFF, height & 0xFF,
-                            (width >> 8) & 0xFF, width & 0xFF
-                        ], 0x14, 1500);
-                        // PrintQuantity (0x15, 2-byte): [copies(u16)]
-                        await sendCmd(0x15, [(copies >> 8) & 0xFF, copies & 0xFF], 0x16, 1500);
-                    } else {
-                        // -------- 新版 B3S (B1 協議：Model ID 262 / 272 / 275) --------
-                        // PrintStart (0x01, 7-byte): [totalPages(u16), 0, 0, 0, 0, pageColor=0x00]
-                        await sendCmd(0x01, [
-                            (copies >> 8) & 0xFF, copies & 0xFF,
-                            0x00, 0x00, 0x00, 0x00,
-                            0x00
-                        ], 0x02, 2000);
-                        // PageStart (0x03)
-                        await sendCmd(0x03, [0x01], 0x04, 1500);
-                        // SetPageSize (0x13, 6-byte): [rows(u16), cols(u16), copies(u16)]
-                        await sendCmd(0x13, [
-                            (height >> 8) & 0xFF, height & 0xFF,
-                            (width >> 8) & 0xFF, width & 0xFF,
-                            (copies >> 8) & 0xFF, copies & 0xFF
-                        ], 0x14, 1500);
+                        if (protocolMode === 'D110') {
+                            await sendCommand(0x20, [0x01], [0x30], 1000); // PrintClear
+                            await sendCommand(0x03, [0x01], [0x04], 1000); // PageStart
+                            await sendCommand(
+                                0x13,
+                                [(job.height >> 8) & 0xff, job.height & 0xff, (job.width >> 8) & 0xff, job.width & 0xff],
+                                [0x14],
+                                1000
+                            );
+                            await sendCommand(0x15, [(copies >> 8) & 0xff, copies & 0xff], [0x16], 1000);
+                        } else {
+                            await sendCommand(0x03, [0x01], [0x04], 1000); // PageStart
+                            await sendCommand(
+                                0x13,
+                                [
+                                    (job.height >> 8) & 0xff, job.height & 0xff,
+                                    (job.width >> 8) & 0xff, job.width & 0xff,
+                                    (copies >> 8) & 0xff, copies & 0xff
+                                ],
+                                [0x14],
+                                1000
+                            );
+                        }
+
+                        const rowPackets = getPacketsForJob(job);
+                        let sentRowCount = 0;
+                        for (let i = 0; i < rowPackets.length; i++) {
+                            const pkt = rowPackets[i];
+                            await writeRaw(pkt.bytes);
+                            if (pkt.isBlank) {
+                                await sleep(pacing.blankMs);
+                            } else {
+                                sentRowCount++;
+                                await sleep(pacing.rowMs);
+                                if (sentRowCount % pacing.flushEvery === 0) {
+                                    await sleep(pacing.flushMs);
+                                }
+                            }
+                        }
+
+                        await sleep(pacing.endWaitMs);
+                        await sendCommand(0xe3, [0x01], [0xe4], 5000); // PageEnd
+                        printedSoFar += copies;
+
+                        // 等待此頁出紙完成再緊接送下一頁（避免多頁連發塞爆機內頁緩衝）
+                        await waitForPrintFinish(printedSoFar, 12000);
                     }
-
-                    // 傳送 1bpp 點陣圖像資料
-                    await streamBitmapRows(rows, isOld, isFast);
-
-                    // 等待藍牙底層佇列全部寫入打印機 RAM 後再發送 PageEnd
-                    await sleep(180);
-                    await sendCmd(0xE3, [0x01], 0xE4, 5000);
-                    await pollPrintCompletion(copies, isFast);
-
-                    // 結束任務 (0xF3)
-                    await sendCmd(0xF3, [0x01], 0xF4, 2500).catch(() => {});
-                } catch (err) {
-                    await writeRaw(buildPacket(0xDA, [0x01])).catch(() => {});
-                    throw err;
+                } finally {
+                    await sleep(100);
+                    await sendCommand(0xf3, [0x01], [0xf4], 2000);     // PrintEnd
                 }
             }
 
             return {
                 connect,
                 isConnected,
-                getDeviceName,
                 getProtocolInfo,
-                printPage
+                convertImageToRows,
+                printBatch
             };
         })();
 
         /* =========================================================================
-         * 3. 應用程式狀態與輔助函式
+         * 3. 應用程式狀態、地盤配對與介面互動
          * ========================================================================= */
         let appState = DieselStore.load();
         let currentTab = 'operation';
-        let reprintTargetOrder = null; // 若從歷史訂單點「重印」，暫存該訂單物件
-        let currentPreviewPage = 0;    // 0 = 第 1 張交貨總單；1..N = 機械明細頁
-        let manualFieldsForceOpen = false;
+        let currentPreviewPage = 0;
+        let selectedOrderId = null; // null = 列印目前作業中批次；有值 = 重印指定歷史訂單
+        let isManualSiteVisible = false;
         let isPrinting = false;
-        let isSiteCodeComposing = false;
-        let lastSiteInputMode = 'empty'; // 'empty' | 'matched' | 'parsed' | 'typing'
+        let isComposingSiteInput = false;
 
-        function escapeHtml(value) {
-            return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-            }[ch]));
+        function dismissKeyboard() {
+            if (document.activeElement && typeof document.activeElement.blur === 'function') {
+                document.activeElement.blur();
+            }
         }
 
-        function persistAndSyncUI() {
-            DieselStore.save(appState);
-            refreshOperationUI();
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function getAllSites() {
             const map = new Map();
-            DEFAULT_SITES.forEach(s => map.set(s.code.toUpperCase(), { ...s, isCustom: false }));
-            (appState.customSites || []).forEach(s => {
-                if (s && s.code) {
-                    map.set(s.code.toUpperCase(), {
-                        code: s.code.toUpperCase(),
-                        clientName: s.clientName || '',
-                        contractNo: s.contractNo || '',
-                        siteName: s.siteName || '',
-                        isCustom: true
-                    });
-                }
-            });
+            DEFAULT_SITES.forEach(s => map.set(s.code.toUpperCase(), s));
+            (appState.customSites || []).forEach(s => map.set(s.code.toUpperCase(), s));
             return Array.from(map.values());
         }
 
-        function lookupSiteByCode(codeRaw) {
+        function findSiteByCode(codeRaw) {
             const code = String(codeRaw || '').trim().toUpperCase();
             if (!code) return null;
-            const custom = (appState.customSites || []).find(s => s.code.toUpperCase() === code);
-            if (custom) return custom;
-            return DEFAULT_SITES.find(s => s.code.toUpperCase() === code) || null;
+            return getAllSites().find(s => s.code.toUpperCase() === code) || null;
         }
 
-        function isPureSiteCode(text) {
-            return /^[A-Z0-9_-]{2,12}$/.test(String(text || '').trim().toUpperCase());
-        }
-
-        // 自動拆解手動輸入之「客戶 地點」（支援半形/全形空格、-、/、逗號、頓號）
-        function parseFreeformSiteText(text) {
-            const trimmed = String(text || '').trim();
-            if (!trimmed) return null;
-            const match = trimmed.match(/^([^\s\-－\/／,，、]+)[\s\-－\/／,，、]+(.+)$/);
-            if (!match) return null;
-            return {
-                clientName: match[1].trim(),
-                siteName: match[2].trim()
-            };
-        }
-
-        function resolveClientName(clientName, siteCode, siteName) {
-            const direct = String(clientName || '').trim();
-            if (direct) return direct;
-            if (!String(siteName || '').trim()) {
-                const parsed = parseFreeformSiteText(siteCode);
-                if (parsed && parsed.clientName) return parsed.clientName;
+        function parseManualClientAndSite(rawInput) {
+            const cleaned = String(rawInput || '').trim();
+            if (!cleaned) return null;
+            // 支援以空格、全形空格、-、/、逗號、頓號分隔「客戶 地點」
+            const parts = cleaned.split(/[\s\u3000\/,，、]+/).filter(Boolean);
+            if (parts.length >= 2) {
+                return {
+                    clientName: parts[0],
+                    siteName: parts.slice(1).join(' ')
+                };
             }
-            return '';
-        }
-
-        function formatDisplayLocation(siteCode, siteName) {
-            const rawCode = String(siteCode || '').trim();
-            const upperCode = rawCode.toUpperCase();
-            const name = String(siteName || '').trim();
-
-            if (name) {
-                const isRegistered = Boolean(lookupSiteByCode(upperCode));
-                // 只有「已建檔代碼」或「純英數短代碼」先加「代碼-」前綴，避免重複拼接手動輸入之客戶名稱
-                if (upperCode && (isRegistered || isPureSiteCode(upperCode))) {
-                    if (name.toUpperCase().startsWith(upperCode + '-') || name.toUpperCase().startsWith(upperCode + ' ')) {
-                        return name;
-                    }
-                    return `${upperCode}-${name}`;
-                }
-                return name;
+            const dashIdx = cleaned.indexOf('-');
+            if (dashIdx > 0 && dashIdx < cleaned.length - 1) {
+                return {
+                    clientName: cleaned.slice(0, dashIdx).trim(),
+                    siteName: cleaned.slice(dashIdx + 1).trim()
+                };
             }
-
-            const parsed = parseFreeformSiteText(rawCode);
-            if (parsed && parsed.siteName) {
-                return parsed.siteName;
-            }
-            return rawCode || '';
+            return null;
         }
 
-        function formatDateDDMMYYYY(dateInput) {
-            const d = dateInput ? new Date(dateInput) : new Date();
-            const dd = String(d.getDate()).padStart(2, '0');
-            const mm = String(d.getMonth() + 1).padStart(2, '0');
-            const yyyy = d.getFullYear();
-            return `${dd}/${mm}/${yyyy}`;
-        }
-
-        function formatDateTimeShort(dateInput) {
-            const d = dateInput ? new Date(dateInput) : new Date();
-            const pad = n => String(n).padStart(2, '0');
-            return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-        }
-
-        function dismissKeyboard() {
-            const el = document.activeElement;
-            if (el && typeof el.blur === 'function') el.blur();
-        }
-
-        function updateNetworkBadge() {
-            const dot = document.getElementById('network-dot');
-            const text = document.getElementById('network-text');
-            if (!dot || !text) return;
-            const hasApi = Boolean(appState.settings.apiUrl && appState.settings.apiUrl.trim());
-            if (navigator.onLine) {
-                dot.className = 'status-dot online';
-                text.textContent = hasApi ? '已連線 · 可同步' : '本機離線儲存';
-            } else {
-                dot.className = 'status-dot offline';
-                text.textContent = '純離線模式';
-            }
-        }
-
-        /* =========================================================================
-         * 4. 地盤代碼、合約編號、產品選擇與表單聯動
-         * ========================================================================= */
         function populateSiteDatalist() {
-            const datalist = document.getElementById('site-code-datalist');
-            if (!datalist) return;
-            const sites = getAllSites();
-            datalist.innerHTML = sites.map(s =>
-                `<option value="${escapeHtml(s.code)}">${escapeHtml(s.clientName)} - ${escapeHtml(s.siteName)}</option>`
-            ).join('');
+            const dl = document.getElementById('site-code-datalist');
+            if (!dl) return;
+            dl.innerHTML = getAllSites()
+                .map(s => `<option value="${escapeHtml(s.code)}">${escapeHtml(s.code)} - ${escapeHtml(s.siteName)}</option>`)
+                .join('');
         }
 
-        function handleSiteCodeInput(rawValue) {
-            if (isSiteCodeComposing) return;
+        function syncProductButtonsUI() {
+            const selected = appState.jobInfo.product || PRODUCT_OPTIONS[0].label;
+            const showCode = isChinaStateClient(appState.jobInfo.clientName);
+            const btn1 = document.getElementById('btn-prod-0A0301');
+            const btn2 = document.getElementById('btn-prod-0A0701');
+            const code1 = document.getElementById('prod-code-0A0301');
+            const code2 = document.getElementById('prod-code-0A0701');
 
-            const codeInput = document.getElementById('op-site-code');
-            const rawStr = String(rawValue == null ? '' : rawValue);
-            const trimmed = rawStr.trim();
-
-            // 只有純英數代碼才自動轉大寫，避免干擾中文輸入與空格分隔
-            if (codeInput && /^[a-z0-9_-]+$/i.test(rawStr)) {
-                const upper = rawStr.toUpperCase();
-                if (codeInput.value !== upper) codeInput.value = upper;
-            }
-
-            const matched = lookupSiteByCode(trimmed.toUpperCase());
-            if (matched) {
-                appState.jobInfo.siteCode = matched.code;
-                appState.jobInfo.clientName = matched.clientName || '';
-                appState.jobInfo.contractNo = matched.contractNo || '';
-                appState.jobInfo.siteName = matched.siteName || '';
-                manualFieldsForceOpen = false;
-                lastSiteInputMode = 'matched';
-            } else if (!trimmed) {
-                appState.jobInfo.siteCode = '';
-                appState.jobInfo.clientName = '';
-                appState.jobInfo.contractNo = '';
-                appState.jobInfo.siteName = '';
-                lastSiteInputMode = 'empty';
-            } else {
-                const parsed = parseFreeformSiteText(trimmed);
-                appState.jobInfo.siteCode = isPureSiteCode(trimmed) ? trimmed.toUpperCase() : trimmed;
-                if (parsed) {
-                    appState.jobInfo.clientName = parsed.clientName;
-                    appState.jobInfo.siteName = parsed.siteName;
-                    appState.jobInfo.contractNo = '';
-                    lastSiteInputMode = 'parsed';
-                } else {
-                    if (lastSiteInputMode === 'matched' || lastSiteInputMode === 'parsed') {
-                        appState.jobInfo.contractNo = '';
-                        appState.jobInfo.siteName = '';
-                    }
-                    // 若包含中文字（例如先打了「聯創」尚未打空格），先暫填客戶名稱
-                    if (/[\u4e00-\u9fff]/.test(trimmed)) {
-                        appState.jobInfo.clientName = trimmed;
-                        appState.jobInfo.contractNo = '';
-                    } else {
-                        appState.jobInfo.clientName = '';
-                        appState.jobInfo.contractNo = '';
-                        appState.jobInfo.siteName = '';
-                    }
-                    lastSiteInputMode = 'typing';
-                }
-            }
-
-            syncJobInputsFromState(false);
-            persistAndSyncUI();
-        }
-
-        function toggleManualSiteFields() {
-            manualFieldsForceOpen = !manualFieldsForceOpen;
-            refreshJobBannerAndProductUI();
+            const isB5 = selected.includes('0A0701') || selected.includes('B5');
+            if (btn1) btn1.classList.toggle('active', !isB5);
+            if (btn2) btn2.classList.toggle('active', isB5);
+            if (code1) code1.classList.toggle('hidden', !showCode);
+            if (code2) code2.classList.toggle('hidden', !showCode);
         }
 
         function selectProduct(productLabel) {
             appState.jobInfo.product = productLabel;
-            persistAndSyncUI();
+            DieselStore.save(appState);
+            syncProductButtonsUI();
+            if (currentTab === 'print') updateReceiptPreview();
         }
 
-        function updateJobInfo() {
-            const codeEl = document.getElementById('op-site-code');
-            const plateEl = document.getElementById('op-vehicle-plate');
-            const clientEl = document.getElementById('op-client-name');
-            const contractEl = document.getElementById('op-contract-no');
-            const siteNameEl = document.getElementById('op-site-name');
-
-            if (codeEl) {
-                const rawCode = codeEl.value.trim();
-                appState.jobInfo.siteCode = isPureSiteCode(rawCode) ? rawCode.toUpperCase() : rawCode;
-            }
-            if (plateEl) appState.jobInfo.vehiclePlate = plateEl.value.trim().toUpperCase();
-            if (clientEl) appState.jobInfo.clientName = clientEl.value.trim();
-            if (contractEl) appState.jobInfo.contractNo = contractEl.value.trim().toUpperCase();
-            if (siteNameEl) appState.jobInfo.siteName = siteNameEl.value.trim();
-
-            persistAndSyncUI();
-        }
-
-        function syncJobInputsFromState(forceAll = false) {
-            const j = appState.jobInfo;
-            const setVal = (id, val) => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                // 避免在用戶打字（特別是輸入空格或中文）時覆寫正在輸入的欄位
-                if (!forceAll && el === document.activeElement) return;
-                const next = val || '';
-                if (el.value !== next) el.value = next;
-            };
-            setVal('op-site-code', j.siteCode);
-            setVal('op-vehicle-plate', j.vehiclePlate);
-            setVal('op-client-name', j.clientName);
-            setVal('op-contract-no', j.contractNo);
-            setVal('op-site-name', j.siteName);
-        }
-
-        function refreshJobBannerAndProductUI() {
-            const j = appState.jobInfo;
-            const siteCode = (j.siteCode || '').trim().toUpperCase();
-            const clientName = (j.clientName || '').trim();
-            const contractNo = (j.contractNo || '').trim();
-            const siteName = (j.siteName || '').trim();
-            const activeProduct = j.product || PRODUCT_OPTIONS[0].label;
-
-            // 更新產品切換按鈕狀態
-            const btn0301 = document.getElementById('btn-prod-0A0301');
-            const btn0701 = document.getElementById('btn-prod-0A0701');
-            if (btn0301 && btn0701) {
-                btn0301.classList.toggle('active', activeProduct === PRODUCT_OPTIONS[0].label || activeProduct === PRODUCT_OPTIONS[0].name);
-                btn0701.classList.toggle('active', activeProduct === PRODUCT_OPTIONS[1].label || activeProduct === PRODUCT_OPTIONS[1].name);
-            }
-
-            // 只有中國建築先顯示產品號碼 (0A0301)/(0A0701)
-            const showProdCode = isChinaStateClient(clientName);
-            const code0301 = document.getElementById('prod-code-0A0301');
-            const code0701 = document.getElementById('prod-code-0A0701');
-            if (code0301) code0301.classList.toggle('hidden', !showProdCode);
-            if (code0701) code0701.classList.toggle('hidden', !showProdCode);
-
-            const matched = lookupSiteByCode(siteCode);
+        function updateSiteMatchBanner() {
             const banner = document.getElementById('site-match-banner');
             const manualBox = document.getElementById('manual-site-fields');
             const toggleBtn = document.getElementById('btn-toggle-manual');
+            const clientEl = document.getElementById('site-match-client');
+            const contractEl = document.getElementById('site-match-contract');
+            const locEl = document.getElementById('site-match-location');
 
-            const showManual = manualFieldsForceOpen || (siteCode.length > 0 && !matched);
-
-            if (matched && !showManual) {
+            const matched = findSiteByCode(appState.jobInfo.siteCode);
+            if (matched && !isManualSiteVisible) {
                 banner.classList.remove('hidden', 'manual');
-                document.getElementById('site-match-client').textContent = `客戶：${clientName || matched.clientName}`;
-                const contractEl = document.getElementById('site-match-contract');
-                if (contractNo) {
-                    contractEl.textContent = `合約編號：${contractNo}`;
-                    contractEl.classList.remove('hidden');
-                } else {
-                    contractEl.classList.add('hidden');
-                }
-                document.getElementById('site-match-location').textContent = `地點：${formatDisplayLocation(siteCode, siteName)}`;
-            } else if (!showManual && (clientName || siteName)) {
-                banner.classList.remove('hidden');
-                banner.classList.add('manual');
-                document.getElementById('site-match-client').textContent = `客戶：${clientName || '未填寫'}`;
-                const contractEl = document.getElementById('site-match-contract');
-                if (contractNo) {
-                    contractEl.textContent = `合約編號：${contractNo}`;
-                    contractEl.classList.remove('hidden');
-                } else {
-                    contractEl.classList.add('hidden');
-                }
-                document.getElementById('site-match-location').textContent = `地點：${formatDisplayLocation(siteCode, siteName) || '未填寫'}`;
+                clientEl.textContent = `客戶：${appState.jobInfo.clientName || matched.clientName}`;
+                const cNo = (appState.jobInfo.contractNo || '').trim();
+                contractEl.textContent = cNo ? `合約：${cNo}` : '';
+                contractEl.classList.toggle('hidden', !cNo);
+                locEl.textContent = `${matched.code}-${appState.jobInfo.siteName || matched.siteName}`;
+                manualBox.classList.add('hidden');
+                toggleBtn.textContent = '修改資料';
             } else {
                 banner.classList.add('hidden');
+                if (isManualSiteVisible || appState.jobInfo.clientName || appState.jobInfo.siteName) {
+                    manualBox.classList.remove('hidden');
+                    toggleBtn.textContent = '收起手動';
+                } else {
+                    manualBox.classList.add('hidden');
+                    toggleBtn.textContent = '手動填寫';
+                }
             }
-
-            manualBox.classList.toggle('hidden', !showManual);
-            toggleBtn.textContent = showManual ? '收起手動' : (matched ? '修改資料' : '手動填寫');
+            syncProductButtonsUI();
         }
 
-        /* =========================================================================
-         * 5. 分頁切換與入油作業邏輯
-         * ========================================================================= */
-        function switchTab(tab) {
-            dismissKeyboard();
-            currentTab = tab;
-            if (tab !== 'print') {
-                reprintTargetOrder = null;
+        function handleSiteCodeInput(rawValue) {
+            if (isComposingSiteInput) return;
+            const raw = String(rawValue || '');
+            const trimmed = raw.trim();
+
+            // 嘗試精確比對地盤代碼（支援輸入 "BJZ" 或 datalist 選項）
+            const upper = trimmed.toUpperCase();
+            const matched = findSiteByCode(upper);
+
+            if (matched) {
+                const inputEl = document.getElementById('op-site-code');
+                if (inputEl && inputEl.value !== matched.code) {
+                    inputEl.value = matched.code;
+                }
+                appState.jobInfo.siteCode = matched.code;
+                appState.jobInfo.clientName = matched.clientName;
+                appState.jobInfo.contractNo = matched.contractNo || '';
+                appState.jobInfo.siteName = matched.siteName;
+                isManualSiteVisible = false;
+
+                document.getElementById('op-client-name').value = appState.jobInfo.clientName;
+                document.getElementById('op-contract-no').value = appState.jobInfo.contractNo;
+                document.getElementById('op-site-name').value = appState.jobInfo.siteName;
+            } else {
+                appState.jobInfo.siteCode = trimmed;
+                const parsed = parseManualClientAndSite(trimmed);
+                if (parsed) {
+                    appState.jobInfo.clientName = parsed.clientName;
+                    appState.jobInfo.siteName = parsed.siteName;
+                    if (!isChinaStateClient(parsed.clientName)) {
+                        appState.jobInfo.contractNo = '';
+                    }
+                    isManualSiteVisible = true;
+                    document.getElementById('op-client-name').value = appState.jobInfo.clientName;
+                    document.getElementById('op-contract-no').value = appState.jobInfo.contractNo;
+                    document.getElementById('op-site-name').value = appState.jobInfo.siteName;
+                } else if (!trimmed) {
+                    appState.jobInfo.clientName = '';
+                    appState.jobInfo.contractNo = '';
+                    appState.jobInfo.siteName = '';
+                    document.getElementById('op-client-name').value = '';
+                    document.getElementById('op-contract-no').value = '';
+                    document.getElementById('op-site-name').value = '';
+                } else {
+                    // 未配對且未拆字時，展開手動欄位方便司機填寫
+                    if (!/^[A-Z0-9_-]{1,5}$/i.test(trimmed)) {
+                        isManualSiteVisible = true;
+                    }
+                }
             }
 
-            const tabs = ['operation', 'records', 'history', 'print'];
-            tabs.forEach(t => {
-                const viewEl = document.getElementById(`view-${t}`);
-                const navEl = document.getElementById(`nav-${t}`);
-                if (viewEl) viewEl.classList.toggle('hidden', t !== tab);
-                if (navEl) navEl.classList.toggle('active', t === tab);
-            });
+            DieselStore.save(appState);
+            updateSiteMatchBanner();
+            if (currentTab === 'print') updateReceiptPreview();
+        }
 
-            if (tab === 'records') {
-                renderRecordsTab();
-            } else if (tab === 'history') {
-                renderHistoryTab();
-            } else if (tab === 'print') {
-                currentPreviewPage = 0;
-                updateReceiptPreview();
+        function toggleManualSiteFields() {
+            isManualSiteVisible = !isManualSiteVisible;
+            const manualBox = document.getElementById('manual-site-fields');
+            const toggleBtn = document.getElementById('btn-toggle-manual');
+            const banner = document.getElementById('site-match-banner');
+
+            if (isManualSiteVisible) {
+                banner.classList.add('hidden');
+                manualBox.classList.remove('hidden');
+                toggleBtn.textContent = '收起手動';
+                document.getElementById('op-client-name').focus();
+            } else {
+                manualBox.classList.add('hidden');
+                toggleBtn.textContent = '手動填寫';
+                updateSiteMatchBanner();
             }
+        }
+
+        function updateJobInfo() {
+            appState.jobInfo.vehiclePlate = (document.getElementById('op-vehicle-plate').value || '').trim().toUpperCase();
+            appState.jobInfo.clientName = (document.getElementById('op-client-name').value || '').trim();
+            appState.jobInfo.contractNo = (document.getElementById('op-contract-no').value || '').trim().toUpperCase();
+            appState.jobInfo.siteName = (document.getElementById('op-site-name').value || '').trim();
+            DieselStore.save(appState);
+            syncProductButtonsUI();
+            if (currentTab === 'print') updateReceiptPreview();
+        }
+
+        function syncJobInfoInputs() {
+            // 若舊暫存曾把「客戶 地點」整句塞在 siteCode 且 clientName 為空，啟動時自動拆開修正
+            if (appState.jobInfo.siteCode && !appState.jobInfo.clientName && !findSiteByCode(appState.jobInfo.siteCode)) {
+                const parsed = parseManualClientAndSite(appState.jobInfo.siteCode);
+                if (parsed) {
+                    appState.jobInfo.clientName = parsed.clientName;
+                    appState.jobInfo.siteName = parsed.siteName;
+                    DieselStore.save(appState);
+                }
+            }
+            document.getElementById('op-site-code').value = appState.jobInfo.siteCode || '';
+            document.getElementById('op-vehicle-plate').value = appState.jobInfo.vehiclePlate || '';
+            document.getElementById('op-client-name').value = appState.jobInfo.clientName || '';
+            document.getElementById('op-contract-no').value = appState.jobInfo.contractNo || '';
+            document.getElementById('op-site-name').value = appState.jobInfo.siteName || '';
+            updateSiteMatchBanner();
         }
 
         function quickSelectId(prefix) {
             const input = document.getElementById('op-machine-id');
-            input.value = prefix;
-            input.focus();
-        }
-
-        function refreshOperationUI() {
-            const count = appState.current.length;
-            const totalL = DieselStore.calcTotalLiters(appState.current);
-
-            document.getElementById('step-badge').textContent = `第 ${count + 1} 部機械`;
-            document.getElementById('input-label-text').textContent = count > 0 ? '油錶總數 (L)' : '實際入油量 (L)';
-            document.getElementById('op-amount').placeholder = count > 0 ? '累計總數' : '實際入油量';
-            document.getElementById('record-count').textContent = `${count} 部`;
-            document.getElementById('record-total-liters').textContent = `總計 ${DieselStore.formatLiters(totalL)} L`;
-
-            refreshJobBannerAndProductUI();
-
-            if (currentTab === 'records') renderRecordsTab();
-            if (currentTab === 'history') renderHistoryTab();
-            if (currentTab === 'print' && !reprintTargetOrder) updateReceiptPreview();
+            const existingCount = appState.current.filter(r => r.machineId.startsWith(prefix)).length;
+            input.value = existingCount === 0 ? prefix : `${prefix}${String(existingCount + 1).padStart(2, '0')}`;
+            document.getElementById('op-amount').focus();
         }
 
         function nextMachine() {
-            const machineInput = document.getElementById('op-machine-id');
-            const amountInput = document.getElementById('op-amount');
+            const idInput = document.getElementById('op-machine-id');
+            const amtInput = document.getElementById('op-amount');
             try {
-                appState = DieselStore.addRecord(appState, machineInput.value, amountInput.value);
-                const added = appState.current[appState.current.length - 1];
-                reprintTargetOrder = null;
-                persistAndSyncUI();
-                machineInput.value = '';
-                amountInput.value = '';
-                showModal('成功登記', `機械：${added.machineId}\n本次入油量：${DieselStore.formatLiters(added.liters)} L\n目前累計：${DieselStore.formatLiters(added.cumulativeTotal)} L`);
-            } catch (e) {
-                showModal('輸入提示', e.message);
+                appState = DieselStore.addRecord(appState, idInput.value, amtInput.value);
+                DieselStore.save(appState);
+                selectedOrderId = null;
+                idInput.value = '';
+                amtInput.value = '';
+                renderAll();
+                idInput.focus();
+            } catch (err) {
+                showModal('輸入有誤', err.message || '請檢查機身編號與油錶數值。');
             }
         }
 
         function undoLastMachine() {
             if (!appState.current.length) {
-                showModal('提示', '目前沒有可撤回的機械記錄。');
+                showModal('提示', '目前沒有可撤銷的機械記錄。');
                 return;
             }
-            const removed = appState.current[appState.current.length - 1];
-            appState = {
-                ...appState,
-                current: appState.current.slice(0, -1)
-            };
-            persistAndSyncUI();
-            document.getElementById('op-machine-id').value = removed.machineId;
-            document.getElementById('op-amount').value = removed.cumulativeTotal;
-            showModal('已撤銷上一筆', `已撤銷「${removed.machineId}」，原有數值已填回輸入框方便修改。`);
+            const res = DieselStore.undoLast(appState);
+            appState = res.state;
+            DieselStore.save(appState);
+            if (res.removed) {
+                document.getElementById('op-machine-id').value = res.removed.machineId;
+                document.getElementById('op-amount').value = DieselStore.formatLiters(res.removed.cumulativeTotal);
+            }
+            renderAll();
         }
 
         function confirmFinishDelivery() {
+            dismissKeyboard();
             if (!appState.current.length) {
-                showModal('提示', '目前尚未登記任何入油機械，無法完成交貨。');
+                showModal('無法完成', '請先登記最少一部入油機械，再完成本次交貨。');
                 return;
             }
-            const totalL = DieselStore.calcTotalLiters(appState.current);
-            const locText = formatDisplayLocation(appState.jobInfo.siteCode, appState.jobInfo.siteName);
-            const clientLine = appState.jobInfo.clientName ? `客戶：${appState.jobInfo.clientName}\n` : '';
-            const contractLine = appState.jobInfo.contractNo ? `合約編號：${appState.jobInfo.contractNo}\n` : '';
-            const locLine = locText ? `地點：${locText}\n` : '';
-            const prodLine = `產品：${formatProductDisplay(appState.jobInfo.product, appState.jobInfo.clientName)}\n`;
-            const plateLine = appState.jobInfo.vehiclePlate ? `交貨車牌：${appState.jobInfo.vehiclePlate}\n` : '';
+            const totalL = DieselStore.formatLiters(DieselStore.calcTotalLiters(appState.current));
+            const clientLabel = appState.jobInfo.clientName || '未填客戶';
+            const siteLabel = appState.jobInfo.siteName || appState.jobInfo.siteCode || '未填地點';
 
             showConfirmModal(
-                '完成本次交貨確認',
-                `${clientLine}${contractLine}${locLine}${prodLine}${plateLine}共 ${appState.current.length} 部機械 · 總升數 ${DieselStore.formatLiters(totalL)} L\n\n確定封存至「歷史記錄」並準備下一單嗎？`,
-                '確定封存',
+                '確認完成本次入油？',
+                `客戶：${clientLabel}\n地點：${siteLabel}\n共 ${appState.current.length} 部機械 · 總計 ${totalL} L\n\n完成後會封存至「歷史記錄」並切換到「打印小票」。`,
                 () => {
                     try {
                         appState = DieselStore.finishDelivery(appState);
-                        reprintTargetOrder = null;
-                        manualFieldsForceOpen = false;
-                        lastSiteInputMode = 'empty';
-                        syncJobInputsFromState(true);
-                        persistAndSyncUI();
-                        showModal('交貨已完成', '訂單已安全保存至「歷史記錄」（可隨時重印），現已準備為下一個客戶入油。');
-                    } catch (e) {
-                        showModal('錯誤', e.message);
+                        DieselStore.save(appState);
+                        selectedOrderId = appState.orders[0] ? appState.orders[0].orderId : null;
+                        currentPreviewPage = 0;
+                        isManualSiteVisible = false;
+                        document.getElementById('op-machine-id').value = '';
+                        document.getElementById('op-amount').value = '';
+                        syncJobInfoInputs();
+                        renderAll();
+                        switchTab('print');
+                    } catch (err) {
+                        showModal('封存失敗', err.message);
                     }
                 }
             );
         }
 
-        /* =========================================================================
-         * 6. 記錄清單與歷史記錄渲染
-         * ========================================================================= */
-        function renderRecordsTab() {
-            const count = appState.current.length;
-            const totalL = DieselStore.calcTotalLiters(appState.current);
-            document.getElementById('records-batch-badge').textContent = `${count} 部 · ${DieselStore.formatLiters(totalL)} L`;
-
-            const metaEl = document.getElementById('records-job-meta');
-            const locText = formatDisplayLocation(appState.jobInfo.siteCode, appState.jobInfo.siteName);
-            const metaParts = [];
-            if (appState.jobInfo.clientName) metaParts.push(`客戶：${appState.jobInfo.clientName}`);
-            if (appState.jobInfo.contractNo) metaParts.push(`合約：${appState.jobInfo.contractNo}`);
-            if (locText) metaParts.push(`地點：${locText}`);
-            if (appState.jobInfo.product) metaParts.push(`產品：${formatProductDisplay(appState.jobInfo.product, appState.jobInfo.clientName)}`);
-            if (appState.jobInfo.vehiclePlate) metaParts.push(`車牌：${appState.jobInfo.vehiclePlate}`);
-
-            metaEl.textContent = metaParts.length ? metaParts.join(' ｜ ') : '尚未填寫地盤或車牌資料（可於入油作業頁輸入）';
-
-            const listEl = document.getElementById('history-list');
-            if (!count) {
-                listEl.innerHTML = `<div class="empty-state">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
-                    <span>目前批次尚無入油記錄</span>
-                </div>`;
-                return;
-            }
-
-            listEl.innerHTML = appState.current.map((item, idx) => `
-                <div class="record-row">
-                    <div class="record-col-id">
-                        <span style="color:var(--text-muted); font-size:10px; margin-right:5px;">#${idx + 1}</span>${escapeHtml(item.machineId)}
-                    </div>
-                    <div class="record-col-liters">${DieselStore.formatLiters(item.liters)} L</div>
-                    <div class="record-col-total">累計 ${DieselStore.formatLiters(item.cumulativeTotal)} L</div>
-                </div>
-            `).join('');
-        }
-
-        function renderHistoryTab() {
-            const pastEl = document.getElementById('past-orders-list');
-            if (!appState.orders.length) {
-                pastEl.innerHTML = `<div class="empty-state">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    <span>尚無已完結的歷史訂單</span>
-                </div>`;
-                return;
-            }
-
-            pastEl.innerHTML = [...appState.orders].reverse().map(order => {
-                const locText = formatDisplayLocation(order.siteCode, order.siteName);
-                const metaText = [
-                    order.clientName,
-                    order.contractNo,
-                    locText,
-                    formatProductDisplay(order.product, order.clientName),
-                    order.vehiclePlate
-                ].filter(Boolean).join(' · ');
-
-                const syncBadge = order.synced
-                    ? `<span class="badge badge-emerald">已同步</span>`
-                    : `<span class="badge badge-neutral">本機</span>`;
-
-                return `
-                    <div class="order-card">
-                        <div class="order-card-head">
-                            <div style="min-width:0;">
-                                <div style="font-size:11px; font-weight:800; color:#fff;">${escapeHtml(formatDateTimeShort(order.createdAt))}</div>
-                                <div style="font-size:10px; color:var(--emerald); font-weight:800;">共 ${order.records.length} 部 · ${DieselStore.formatLiters(order.totalLiters)} L</div>
-                            </div>
-                            <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
-                                ${syncBadge}
-                                <button type="button" class="btn btn-primary btn-sm" onclick="reprintOrder('${escapeHtml(order.orderId)}')">重印</button>
-                            </div>
-                        </div>
-                        ${metaText ? `<div class="order-card-meta">${escapeHtml(metaText)}</div>` : ''}
-                        <div class="order-card-items">
-                            ${order.records.map((r, i) => `
-                                <div class="order-card-item-row">
-                                    <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${i + 1}. ${escapeHtml(r.machineId)}</span>
-                                    <span style="font-weight:700; color:#e4e4e7; flex-shrink:0;">${DieselStore.formatLiters(r.liters)} L</span>
-                                </div>
-                            `).join('')}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function reprintOrder(orderId) {
-            const order = appState.orders.find(o => o.orderId === orderId);
-            if (!order) {
-                showModal('提示', '找不到指定的歷史訂單。');
-                return;
-            }
-            reprintTargetOrder = order;
-            switchTab('print');
-            showModal('已載入歷史訂單', `已載入 ${formatDateTimeShort(order.createdAt)} 之訂單（共 ${order.records.length} 部），可直接列印，不會影響目前作業批次。`);
-        }
-
         function clearCurrentBatch() {
-            if (!appState.current.length) {
-                showModal('提示', '目前交貨清單已經是空的。');
-                return;
-            }
-            showConfirmModal('清空目前批次', '確定清空目前正在登記的交貨清單嗎？此動作無法復原。', '確定清空', () => {
-                appState = { ...appState, current: [] };
-                if (!reprintTargetOrder) currentPreviewPage = 0;
-                persistAndSyncUI();
-                showModal('已清空', '目前交貨批次記錄已清除。');
-            });
+            if (!appState.current.length) return;
+            showConfirmModal(
+                '清空目前交貨清單？',
+                `確定清空目前未封存的 ${appState.current.length} 筆機械記錄嗎？`,
+                () => {
+                    appState.current = [];
+                    DieselStore.save(appState);
+                    renderAll();
+                }
+            );
         }
 
         function clearAllOrders() {
-            if (!appState.orders.length) {
-                showModal('提示', '目前沒有任何歷史訂單。');
-                return;
-            }
-            showConfirmModal('清空全部歷史記錄', '確定刪除全部歷史完結訂單嗎？建議先在設定頁匯出 JSON / CSV 備份。', '確定刪除', () => {
-                appState = { ...appState, orders: [] };
-                reprintTargetOrder = null;
-                persistAndSyncUI();
-                showModal('已清空', '全部歷史訂單已清除。');
+            if (!appState.orders.length) return;
+            showConfirmModal(
+                '清空全部歷史訂單？',
+                `確定刪除全部 ${appState.orders.length} 筆歷史訂單嗎？建議先在設定頁匯出 JSON 或 CSV 備份。`,
+                () => {
+                    appState.orders = [];
+                    selectedOrderId = null;
+                    DieselStore.save(appState);
+                    renderAll();
+                }
+            );
+        }
+
+        function reprintOrder(orderId) {
+            selectedOrderId = orderId;
+            currentPreviewPage = 0;
+            switchTab('print');
+        }
+
+        function switchTab(tab) {
+            dismissKeyboard();
+            currentTab = tab;
+            const views = ['operation', 'records', 'history', 'print'];
+            views.forEach(v => {
+                const section = document.getElementById(`view-${v}`);
+                const nav = document.getElementById(`nav-${v}`);
+                if (section) section.classList.toggle('hidden', v !== tab);
+                if (nav) nav.classList.toggle('active', v === tab);
             });
+            if (tab === 'print') {
+                // 如果正在做新單且有記錄，自動切回列印目前作業單；否則保留查看歷史單
+                if (appState.current.length > 0 && selectedOrderId) {
+                    const exists = appState.orders.some(o => o.orderId === selectedOrderId);
+                    if (!exists) selectedOrderId = null;
+                }
+                updateReceiptPreview();
+            } else if (tab === 'records' || tab === 'history') {
+                renderRecordsAndHistory();
+            }
+        }
+
+        function renderOperationSummary() {
+            const count = appState.current.length;
+            const totalLiters = DieselStore.calcTotalLiters(appState.current);
+            const totalStr = DieselStore.formatLiters(totalLiters);
+
+            document.getElementById('step-badge').textContent = `第 ${count + 1} 部機械`;
+            document.getElementById('record-count').textContent = `${count} 部`;
+            document.getElementById('record-total-liters').textContent = `總計 ${totalStr} L`;
+
+            const labelEl = document.getElementById('input-label-text');
+            const amtEl = document.getElementById('op-amount');
+            const hintEl = document.getElementById('input-hint');
+
+            if (count === 0) {
+                labelEl.textContent = '實際入油量 (L)';
+                amtEl.placeholder = '實際入油量';
+                hintEl.textContent = '首部機輸入實際入油量，第二部起輸入油錶累計總數（自動扣減）';
+            } else {
+                labelEl.textContent = '油錶累計總數 (L)';
+                amtEl.placeholder = `需大於 ${totalStr}`;
+                hintEl.textContent = `目前累計 ${totalStr} L — 輸入入完後嘅油錶總數，系統自動計出呢部機嘅升數`;
+            }
+        }
+
+        function renderRecordsAndHistory() {
+            const count = appState.current.length;
+            const totalStr = DieselStore.formatLiters(DieselStore.calcTotalLiters(appState.current));
+            document.getElementById('records-batch-badge').textContent = `${count} 部 · ${totalStr} L`;
+
+            const metaEl = document.getElementById('records-job-meta');
+            const jobClient = appState.jobInfo.clientName || '未填客戶';
+            const jobSite = appState.jobInfo.siteName || appState.jobInfo.siteCode || '未填地點';
+            const jobProd = formatProductDisplay(appState.jobInfo.product, appState.jobInfo.clientName);
+            const jobPlate = appState.jobInfo.vehiclePlate || '未填車牌';
+            metaEl.textContent = `客戶：${jobClient} ｜ 地點：${jobSite} ｜ 產品：${jobProd} ｜ 車牌：${jobPlate}`;
+
+            const listEl = document.getElementById('history-list');
+            if (!count) {
+                listEl.innerHTML = `<div class="empty-state">目前尚未登記任何入油機械。<br>請在「入油作業」輸入首部機械開始。</div>`;
+            } else {
+                listEl.innerHTML = appState.current.map((r, i) => `
+                    <div class="record-row">
+                        <span class="record-col-id">${i + 1}. ${escapeHtml(r.machineId)}</span>
+                        <span class="record-col-liters">+${DieselStore.formatLiters(r.liters)} L</span>
+                        <span class="record-col-total">累計 ${DieselStore.formatLiters(r.cumulativeTotal)} L</span>
+                    </div>
+                `).join('');
+            }
+
+            const ordersEl = document.getElementById('past-orders-list');
+            if (!appState.orders.length) {
+                ordersEl.innerHTML = `<div class="empty-state">尚未有歷史完結訂單。<br>完成入油封存後會保存在這裡，可隨時重印或匯出 CSV。</div>`;
+            } else {
+                ordersEl.innerHTML = appState.orders.map(o => {
+                    const d = new Date(o.createdAt);
+                    const dateStr = isNaN(d.getTime())
+                        ? ''
+                        : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                    const prodText = formatProductDisplay(o.product, o.clientName);
+                    const syncBadge = o.synced
+                        ? `<span class="badge badge-emerald">已同步</span>`
+                        : `<span class="badge badge-neutral">本機</span>`;
+                    const itemsHtml = o.records.map((r, idx) => `
+                        <div class="order-card-item-row">
+                            <span>${idx + 1}. ${escapeHtml(r.machineId)}</span>
+                            <span style="font-weight:700; color:#e4e4e7;">${DieselStore.formatLiters(r.liters)} L</span>
+                        </div>
+                    `).join('');
+
+                    return `
+                        <div class="order-card">
+                            <div class="order-card-head">
+                                <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                                    <span style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(o.clientName || '未填客戶')}</span>
+                                    ${syncBadge}
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm" style="min-height:26px; padding:2px 9px;" onclick="reprintOrder('${escapeHtml(o.orderId)}')">重印</button>
+                            </div>
+                            <div class="order-card-meta">
+                                地點：${escapeHtml(o.siteCode && /^[A-Z0-9_-]{2,12}$/i.test(o.siteCode) && o.siteName ? `${o.siteCode}-${o.siteName}` : (o.siteName || o.siteCode || '—'))}<br>
+                                產品：${escapeHtml(prodText)} ｜ 車牌：${escapeHtml(o.vehiclePlate || '—')}<br>
+                                時間：${escapeHtml(dateStr)} ｜ 共 ${o.machineCount} 部 · <strong style="color:var(--emerald);">${DieselStore.formatLiters(o.totalLiters)} L</strong>
+                            </div>
+                            <div class="order-card-items">${itemsHtml}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function renderAll() {
+            renderOperationSummary();
+            renderRecordsAndHistory();
+            if (currentTab === 'print') updateReceiptPreview();
         }
 
         /* =========================================================================
-         * 7. 列印目標取得、預覽與 Canvas 渲染（第 1 頁總單 + 第 2 頁起 14 格雙欄明細）
+         * 4. 標籤預覽與 Canvas 繪製（第 1 頁對齊總單 + 第 2 頁起 14 部單/雙欄大字）
          * ========================================================================= */
         function getActivePrintTarget() {
-            if (reprintTargetOrder) {
-                const resolvedClient = resolveClientName(reprintTargetOrder.clientName, reprintTargetOrder.siteCode, reprintTargetOrder.siteName);
+            if (selectedOrderId) {
+                const found = appState.orders.find(o => o.orderId === selectedOrderId);
+                if (found) return { ...found, isHistorical: true };
+            }
+            if (appState.current.length > 0) {
                 return {
-                    isHistory: true,
-                    orderId: reprintTargetOrder.orderId,
-                    createdAt: reprintTargetOrder.createdAt,
-                    siteCode: reprintTargetOrder.siteCode || '',
-                    clientName: resolvedClient,
-                    contractNo: reprintTargetOrder.contractNo || '',
-                    siteName: reprintTargetOrder.siteName || '',
-                    product: reprintTargetOrder.product || PRODUCT_OPTIONS[0].label,
-                    vehiclePlate: reprintTargetOrder.vehiclePlate || '',
-                    records: reprintTargetOrder.records || []
+                    ...appState.jobInfo,
+                    createdAt: new Date().toISOString(),
+                    records: appState.current,
+                    isHistorical: false
                 };
             }
-            const resolvedClient = resolveClientName(appState.jobInfo.clientName, appState.jobInfo.siteCode, appState.jobInfo.siteName);
+            if (appState.orders.length > 0) {
+                return { ...appState.orders[0], isHistorical: true };
+            }
             return {
-                isHistory: false,
-                orderId: 'CURRENT',
+                ...appState.jobInfo,
                 createdAt: new Date().toISOString(),
-                siteCode: appState.jobInfo.siteCode || '',
-                clientName: resolvedClient,
-                contractNo: appState.jobInfo.contractNo || '',
-                siteName: appState.jobInfo.siteName || '',
-                product: appState.jobInfo.product || PRODUCT_OPTIONS[0].label,
-                vehiclePlate: appState.jobInfo.vehiclePlate || '',
-                records: appState.current || []
+                records: [],
+                isHistorical: false
             };
         }
 
         function getTotalPrintPages(records) {
             if (!records || !records.length) return 0;
             const detailPages = Math.ceil(records.length / DieselStore.ITEMS_PER_DETAIL_PAGE);
-            return 1 + detailPages; // 第 1 頁封面總單 + 後續明細頁
+            return 1 + detailPages; // 第 1 頁交貨總單 + 後續機械明細頁
         }
 
-        function changeLabelSize(sizeValue) {
-            appState.settings.labelSize = sizeValue;
-            DieselStore.save(appState);
-            updateReceiptPreview();
+        function formatLocationText(target) {
+            const rawCode = (target.siteCode || '').trim();
+            const rawSite = (target.siteName || '').trim();
+            const isAlphaCode = /^[A-Z0-9_-]{2,12}$/i.test(rawCode);
+            if (isAlphaCode && rawSite && !rawSite.toUpperCase().startsWith(rawCode.toUpperCase() + '-')) {
+                return `${rawCode}-${rawSite}`;
+            }
+            return rawSite || rawCode || '—';
+        }
+
+        function buildJustifiedLabelHtml(text, extraClass = '') {
+            const chars = Array.from(String(text || ''));
+            return `<span class="cover-label ${extraClass}">${chars.map(c => `<span>${escapeHtml(c)}</span>`).join('')}</span>`;
         }
 
         function updateReceiptPreview() {
             const target = getActivePrintTarget();
+            const totalPages = getTotalPrintPages(target.records);
             const preview = document.getElementById('receipt-preview');
             const indicator = document.getElementById('page-indicator');
             const sourceBadge = document.getElementById('print-source-badge');
             const pageTypeHint = document.getElementById('print-page-type-hint');
-            const sizeSelect = document.getElementById('label-size-select');
 
-            if (sizeSelect) sizeSelect.value = appState.settings.labelSize || '60x40';
             preview.classList.toggle('size-55x40', appState.settings.labelSize === '55x40');
+            document.getElementById('label-size-select').value = appState.settings.labelSize;
 
-            if (target.isHistory) {
-                sourceBadge.textContent = `重印歷史訂單：${formatDateTimeShort(target.createdAt)}`;
-                sourceBadge.className = 'badge badge-amber';
-            } else {
-                sourceBadge.className = 'badge badge-neutral hidden';
-            }
-
-            const totalPages = getTotalPrintPages(target.records);
-            if (totalPages === 0) {
+            if (!totalPages) {
                 indicator.textContent = '0/0';
-                pageTypeHint.textContent = '請先在「入油作業」登記機械，或從「歷史記錄」點選重印';
-                preview.innerHTML = `<div style="margin:auto; text-align:center; color:#71717a; font-size:11px; font-weight:700;">尚無交貨數據可供預覽</div>`;
+                sourceBadge.classList.add('hidden');
+                pageTypeHint.textContent = '';
+                preview.innerHTML = `<div class="empty-state" style="color:#64748b; padding:12px;">尚未有可列印的交貨記錄<br>請先到「入油作業」登記機械</div>`;
                 return;
             }
 
-            if (currentPreviewPage >= totalPages) currentPreviewPage = totalPages - 1;
-            if (currentPreviewPage < 0) currentPreviewPage = 0;
-
+            if (currentPreviewPage >= totalPages) currentPreviewPage = 0;
+            if (currentPreviewPage < 0) currentPreviewPage = totalPages - 1;
             indicator.textContent = `${currentPreviewPage + 1}/${totalPages}`;
-            // 第 1 頁：交貨總單（放大並均勻填滿標籤版面，冒號垂直對齊）
-            if (currentPreviewPage === 0) {
-                pageTypeHint.textContent = '第 1 頁：交貨總單（按右箭咀預覽機械明細頁）';
-                const productText = formatProductDisplay(target.product, target.clientName);
-                const locText = formatDisplayLocation(target.siteCode, target.siteName) || '—';
-                const totalL = DieselStore.calcTotalLiters(target.records);
-                const dateStr = formatDateDDMMYYYY(target.createdAt);
 
-                const buildAlignedRow = (label, valueText, opts = {}) => {
-                    const charsHtml = Array.from(label).map(ch => `<span>${escapeHtml(ch)}</span>`).join('');
-                    const labelCls = opts.wide ? 'cover-label wide' : 'cover-label';
-                    const valCls = opts.valClass ? `cover-val ${opts.valClass}` : 'cover-val';
-                    const rowCls = opts.rowClass ? `cover-row ${opts.rowClass}` : 'cover-row';
-                    const valStyle = opts.valStyle ? ` style="${opts.valStyle}"` : '';
-                    return `<div class="${rowCls}"><span class="${labelCls}">${charsHtml}</span><span class="cover-colon">：</span><span class="${valCls}"${valStyle}>${escapeHtml(valueText)}</span></div>`;
-                };
+            sourceBadge.classList.remove('hidden', 'badge-emerald', 'badge-amber', 'badge-neutral');
+            if (target.isHistorical) {
+                sourceBadge.classList.add('badge-amber');
+                sourceBadge.textContent = `歷史訂單預覽：${target.clientName || '未填客戶'} (${DieselStore.formatLiters(DieselStore.calcTotalLiters(target.records))} L)`;
+            } else {
+                sourceBadge.classList.add('badge-emerald');
+                sourceBadge.textContent = `目前作業中：${target.records.length} 部 · ${DieselStore.formatLiters(DieselStore.calcTotalLiters(target.records))} L`;
+            }
+
+            // 第 1 頁：柴油交貨總單（冒號垂直對齊）
+            if (currentPreviewPage === 0) {
+                pageTypeHint.textContent = '第 1 頁：交貨總單（封面）';
+                const clientText = (target.clientName || '').trim() || '—';
+                const contractText = (target.contractNo || '').trim();
+                const locationText = formatLocationText(target);
+                const productText = formatProductDisplay(target.product, target.clientName);
+                const plateText = (target.vehiclePlate || '').trim() || '—';
+                const d = target.createdAt ? new Date(target.createdAt) : new Date();
+                const dateText = isNaN(d.getTime())
+                    ? ''
+                    : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+                const totalLiters = DieselStore.formatLiters(DieselStore.calcTotalLiters(target.records));
+                const machineCount = target.records.length;
 
                 preview.innerHTML = `
                     <div class="cover-preview">
                         <div class="cover-lines">
-                            ${buildAlignedRow('客戶', target.clientName || '—', { valStyle: 'font-weight:900;' })}
-                            ${target.contractNo ? buildAlignedRow('合約編號', target.contractNo) : ''}
-                            ${buildAlignedRow('地點', locText, { valClass: 'wrap-2' })}
-                            ${buildAlignedRow('產品', productText)}
-                            ${buildAlignedRow('交貨車牌', target.vehiclePlate || '—')}
-                            ${buildAlignedRow('交貨日期', dateStr)}
-                            <div class="cover-divider"></div>
-                            <div class="cover-bottom-block">
-                                ${buildAlignedRow('本次入油數量', `${DieselStore.formatLiters(totalL)} 公升`, { wide: true, rowClass: 'highlight' })}
-                                <div class="cover-bottom-last">
-                                    ${buildAlignedRow('入油機械數量', `${target.records.length} 部`, { wide: true, rowClass: 'highlight' })}
-                                    <span class="cover-page-num">第 1 頁 / 共 ${totalPages} 頁</span>
-                                </div>
+                            <div class="cover-row">${buildJustifiedLabelHtml('客戶')}<span class="cover-colon">：</span><span class="cover-val">${escapeHtml(clientText)}</span></div>
+                            ${contractText ? `<div class="cover-row">${buildJustifiedLabelHtml('合約編號')}<span class="cover-colon">：</span><span class="cover-val">${escapeHtml(contractText)}</span></div>` : ''}
+                            <div class="cover-row">${buildJustifiedLabelHtml('地點')}<span class="cover-colon">：</span><span class="cover-val wrap-2">${escapeHtml(locationText)}</span></div>
+                            <div class="cover-row">${buildJustifiedLabelHtml('產品')}<span class="cover-colon">：</span><span class="cover-val">${escapeHtml(productText)}</span></div>
+                            <div class="cover-row">${buildJustifiedLabelHtml('交貨車牌')}<span class="cover-colon">：</span><span class="cover-val">${escapeHtml(plateText)}</span></div>
+                            <div class="cover-row">${buildJustifiedLabelHtml('交貨日期')}<span class="cover-colon">：</span><span class="cover-val">${escapeHtml(dateText)}</span></div>
+                        </div>
+                        <div class="cover-divider"></div>
+                        <div class="cover-bottom-block">
+                            <div class="cover-row highlight">${buildJustifiedLabelHtml('本次入油數量', 'wide')}<span class="cover-colon">：</span><span class="cover-val">${escapeHtml(totalLiters)} 公升</span></div>
+                            <div class="cover-bottom-last">
+                                <div class="cover-row highlight">${buildJustifiedLabelHtml('入油機械數量', 'wide')}<span class="cover-colon">：</span><span class="cover-val">${machineCount} 部</span></div>
+                                <span class="cover-page-num">第 1 頁 / 共 ${totalPages} 頁</span>
                             </div>
                         </div>
                     </div>
@@ -2870,345 +2736,413 @@
                 return;
             }
 
-            // 第 2 頁起：機械明細頁（每頁最多 14 部，1-7 單欄 / 8-14 雙欄；頁尾只顯示頁碼）
+            // 第 2 頁起：機械明細頁（1–7 部單欄特大字；8–14 部均衡雙欄大字，頁尾只顯示頁碼）
             const detailIndex = currentPreviewPage - 1;
             const perPage = DieselStore.ITEMS_PER_DETAIL_PAGE;
             const chunk = target.records.slice(detailIndex * perPage, (detailIndex + 1) * perPage);
-            const columnCount = chunk.length <= 7 ? 1 : 2;
+            const startNum = detailIndex * perPage + 1;
+            const isDual = chunk.length > 7;
 
-            pageTypeHint.textContent = `第 ${currentPreviewPage + 1} 頁：機械明細（本頁 ${chunk.length} 部）`;
+            pageTypeHint.textContent = isDual
+                ? `第 ${currentPreviewPage + 1} 頁：機械明細（本頁 ${chunk.length} 部 · 雙欄放大字）`
+                : `第 ${currentPreviewPage + 1} 頁：機械明細（本頁 ${chunk.length} 部 · 單欄大字）`;
 
-            let html = `<div class="receipt-columns${columnCount === 1 ? ' receipt-single' : ''}">`;
-            for (let col = 0; col < columnCount; col++) {
-                html += `<div class="receipt-column"><div class="receipt-row receipt-heading"><span>機身編號</span><span>數量(L)</span></div>`;
-                chunk.slice(col * 7, col * 7 + 7).forEach((row, rIdx) => {
-                    const globalIdx = detailIndex * perPage + col * 7 + rIdx + 1;
-                    html += `<div class="receipt-row"><span>${globalIdx}. ${escapeHtml(row.machineId)}</span><span>${DieselStore.formatLiters(row.liters)} L</span></div>`;
-                });
-                html += `</div>`;
+            const buildColHtml = (items, offset) => {
+                const rowsHtml = items.map((r, idx) => `
+                    <div class="receipt-row">
+                        <span>${offset + idx}. ${escapeHtml(r.machineId)}</span>
+                        <span>${DieselStore.formatLiters(r.liters)} L</span>
+                    </div>
+                `).join('');
+                return `
+                    <div class="receipt-column">
+                        <div class="receipt-row receipt-heading">
+                            <span>機身編號</span>
+                            <span>數量(L)</span>
+                        </div>
+                        ${rowsHtml}
+                    </div>
+                `;
+            };
+
+            let columnsHtml = '';
+            if (!isDual) {
+                columnsHtml = `<div class="receipt-columns receipt-single">${buildColHtml(chunk, startNum)}</div>`;
+            } else {
+                const leftCount = Math.ceil(chunk.length / 2);
+                const leftItems = chunk.slice(0, leftCount);
+                const rightItems = chunk.slice(leftCount);
+                const denseClass = leftCount >= 7 ? ' receipt-dense' : '';
+                columnsHtml = `
+                    <div class="receipt-columns${denseClass}">
+                        ${buildColHtml(leftItems, startNum)}
+                        ${buildColHtml(rightItems, startNum + leftCount)}
+                    </div>
+                `;
             }
-            html += `</div>`;
 
-            html += `<div class="receipt-footer">
-                <span>第 ${currentPreviewPage + 1} 頁 / 共 ${totalPages} 頁</span>
-            </div>`;
-
-            preview.innerHTML = html;
+            preview.innerHTML = `
+                ${columnsHtml}
+                <div class="receipt-footer">
+                    <span>第 ${currentPreviewPage + 1} 頁 / 共 ${totalPages} 頁</span>
+                </div>
+            `;
         }
 
         function nextPagePreview() {
-            const totalPages = getTotalPrintPages(getActivePrintTarget().records);
+            const target = getActivePrintTarget();
+            const totalPages = getTotalPrintPages(target.records);
             if (totalPages <= 1) return;
             currentPreviewPage = (currentPreviewPage + 1) % totalPages;
             updateReceiptPreview();
         }
 
         function prevPagePreview() {
-            const totalPages = getTotalPrintPages(getActivePrintTarget().records);
+            const target = getActivePrintTarget();
+            const totalPages = getTotalPrintPages(target.records);
             if (totalPages <= 1) return;
             currentPreviewPage = (currentPreviewPage - 1 + totalPages) % totalPages;
             updateReceiptPreview();
         }
 
+        function changeLabelSize(size) {
+            appState.settings.labelSize = size === '55x40' ? '55x40' : '60x40';
+            DieselStore.save(appState);
+            updateReceiptPreview();
+        }
+
         function getCanvasDimensions() {
-            const is55 = appState.settings.labelSize === '55x40';
-            return {
-                width: is55 ? 440 : 480,
-                height: 320
-            };
+            return appState.settings.labelSize === '55x40'
+                ? { width: 440, height: 320 }
+                : { width: 480, height: 320 };
         }
 
         function wrapTextLines(ctx, text, maxWidth, maxLines = 2) {
-            const raw = String(text || '').trim();
-            if (!raw) return ['—'];
-            const chars = Array.from(raw);
+            const str = String(text || '');
+            if (!str) return [''];
             const lines = [];
             let current = '';
-
-            for (let i = 0; i < chars.length; i++) {
-                const next = current + chars[i];
-                if (ctx.measureText(next).width > maxWidth && current.length > 0) {
+            for (const ch of str) {
+                const test = current + ch;
+                if (ctx.measureText(test).width > maxWidth && current) {
                     lines.push(current);
-                    current = chars[i];
-                    if (lines.length === maxLines - 1) {
-                        let rest = current + chars.slice(i + 1).join('');
-                        while (ctx.measureText(rest).width > maxWidth && rest.length > 2) {
-                            rest = rest.slice(0, -2) + '…';
-                        }
-                        lines.push(rest);
-                        return lines;
-                    }
+                    current = ch;
+                    if (lines.length >= maxLines) break;
                 } else {
-                    current = next;
+                    current = test;
                 }
             }
-            if (current) lines.push(current);
-            return lines.slice(0, maxLines);
+            if (lines.length < maxLines && current) {
+                lines.push(current);
+            } else if (lines.length === maxLines && current) {
+                let last = lines[maxLines - 1];
+                while (last.length > 1 && ctx.measureText(last + '…').width > maxWidth) {
+                    last = last.slice(0, -1);
+                }
+                lines[maxLines - 1] = last + '…';
+            }
+            return lines;
         }
 
-        function drawFittedText(ctx, text, x, y, maxWidth, baseSize, weight = '800') {
-            const fontFamily = '-apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif';
-            const str = String(text || '');
+        function drawFittedText(ctx, text, x, y, maxWidth, fontWeight, baseSize, minSize, fontFamily, align = 'left') {
+            const str = String(text == null ? '' : text);
             let size = baseSize;
-            ctx.font = `${weight} ${size}px ${fontFamily}`;
-            while (ctx.measureText(str).width > maxWidth && size > 13) {
-                size -= 1;
-                ctx.font = `${weight} ${size}px ${fontFamily}`;
+            ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
+            while (size > minSize && ctx.measureText(str).width > maxWidth) {
+                size -= 0.5;
+                ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
             }
-            let display = str;
-            while (ctx.measureText(display).width > maxWidth && display.length > 2) {
-                display = display.slice(0, -2) + '…';
+            let out = str;
+            if (ctx.measureText(out).width > maxWidth) {
+                while (out.length > 1 && ctx.measureText(out + '…').width > maxWidth) {
+                    out = out.slice(0, -1);
+                }
+                out += '…';
             }
-            const yOffset = Math.round((baseSize - size) / 2);
-            ctx.fillText(display, x, y + yOffset);
+            ctx.textAlign = align;
+            ctx.fillText(out, x, y);
+            return size;
         }
 
-        function drawJustifiedLabel(ctx, labelText, x, y, boxWidth) {
-            const chars = Array.from(String(labelText || ''));
-            if (!chars.length) return;
-            if (chars.length === 1) {
-                ctx.fillText(chars[0], x, y);
+        function drawJustifiedLabel(ctx, text, x, y, targetWidth, fontWeight, fontSize, fontFamily) {
+            const chars = Array.from(String(text || ''));
+            ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+            ctx.textAlign = 'left';
+            if (chars.length <= 1) {
+                ctx.fillText(chars[0] || '', x, y);
                 return;
             }
             const widths = chars.map(ch => ctx.measureText(ch).width);
-            const totalCharsW = widths.reduce((sum, w) => sum + w, 0);
-            const gap = (boxWidth - totalCharsW) / (chars.length - 1);
-            let curX = x;
+            const totalTextW = widths.reduce((sum, w) => sum + w, 0);
+            const gap = Math.max(0, (targetWidth - totalTextW) / (chars.length - 1));
+            let cursorX = x;
             for (let i = 0; i < chars.length; i++) {
-                ctx.fillText(chars[i], curX, y);
-                curX += widths[i] + gap;
+                ctx.fillText(chars[i], cursorX, y);
+                cursorX += widths[i] + gap;
             }
         }
 
-        function renderCoverToCanvas(ctx, target, totalPages, width, height) {
-            const padX = 12;
-            const innerW = width - padX * 2;
-            const totalL = DieselStore.calcTotalLiters(target.records);
-            const displayLoc = formatDisplayLocation(target.siteCode, target.siteName) || '—';
+        function renderCoverPageToCanvas(ctx, width, height, target, totalPages, offsetX, offsetY) {
+            const fontFamily = '"PingFang HK", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+            const padX = 14;
+            const xLeft = padX + offsetX;
+            const xRight = width - padX + offsetX;
+
+            const clientText = (target.clientName || '').trim() || '—';
+            const contractText = (target.contractNo || '').trim();
+            const locationText = formatLocationText(target);
             const productText = formatProductDisplay(target.product, target.clientName);
-            const dateStr = formatDateDDMMYYYY(target.createdAt);
+            const plateText = (target.vehiclePlate || '').trim() || '—';
+            const d = target.createdAt ? new Date(target.createdAt) : new Date();
+            const dateText = isNaN(d.getTime())
+                ? ''
+                : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+            const totalLiters = DieselStore.formatLiters(DieselStore.calcTotalLiters(target.records));
+            const machineCount = target.records.length;
+
+            // 上方資訊列（放大字體並將冒號垂直對齊）
+            const topRows = [
+                { label: '客戶', value: clientText, size: 26, weight: 900, wrap: false },
+                ...(contractText ? [{ label: '合約編號', value: contractText, size: 24, weight: 800, wrap: false }] : []),
+                { label: '地點', value: locationText, size: 24, weight: 800, wrap: true },
+                { label: '產品', value: productText, size: 24, weight: 800, wrap: false },
+                { label: '交貨車牌', value: plateText, size: 24, weight: 800, wrap: false },
+                { label: '交貨日期', value: dateText, size: 24, weight: 800, wrap: false }
+            ];
 
             ctx.fillStyle = '#000000';
-            ctx.strokeStyle = '#000000';
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
+            ctx.textBaseline = 'alphabetic';
 
-            const fontFamily = '-apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif';
-            const hasContract = Boolean(target.contractNo && target.contractNo.trim());
+            // 計算 4 字標題寬度作為統一冒號對齊基準
+            ctx.font = `800 24px ${fontFamily}`;
+            const labelColW = ctx.measureText('合約編號').width;
+            const colonW = ctx.measureText('：').width;
+            const valueX = xLeft + labelColW + colonW;
+            const valueMaxW = xRight - valueX;
 
-            // 先依 4 字標題欄寬試算地點是否需 2 行折行，確保所有冒號精準對齊一條直線
-            const probeSize = hasContract ? 25 : 27;
-            ctx.font = `800 ${probeSize}px ${fontFamily}`;
-            const probeLabelW = Math.ceil(ctx.measureText('合約編號').width);
-            const probeColonW = Math.ceil(ctx.measureText('：').width);
-            const probeValW = Math.max(120, innerW - probeLabelW - probeColonW);
-            const locLines = wrapTextLines(ctx, displayLoc, probeValW, 2);
-            const isLocTwoLines = locLines.length > 1;
+            const prepared = topRows.map(row => {
+                if (!row.wrap) return { ...row, lines: [row.value] };
+                ctx.font = `${row.weight} ${row.size}px ${fontFamily}`;
+                if (ctx.measureText(row.value).width <= valueMaxW) {
+                    return { ...row, lines: [row.value] };
+                }
+                const wrapSize = 21;
+                ctx.font = `${row.weight} ${wrapSize}px ${fontFamily}`;
+                const lines = wrapTextLines(ctx, row.value, valueMaxW, 2);
+                return { ...row, size: wrapSize, lines };
+            });
 
-            const infoSize = hasContract ? (isLocTwoLines ? 22 : 25) : (isLocTwoLines ? 24 : 27);
-            const clientSize = infoSize + 2;
-            const lineStep = hasContract ? (isLocTwoLines ? 30 : 35) : (isLocTwoLines ? 34 : 38);
-            const locLineGap = infoSize + 3;
-            const highlightSize = hasContract ? (isLocTwoLines ? 21 : 22) : (isLocTwoLines ? 22 : 23);
+            const totalVisualLines = prepared.reduce((sum, r) => sum + r.lines.length, 0);
+            const dividerY = height - 76 + offsetY;
+            const topStartY = 26 + offsetY;
+            const availTopH = dividerY - 12 - topStartY;
+            const stepY = totalVisualLines > 1 ? availTopH / (totalVisualLines - 1) : 34;
 
-            // 計算統一標題欄寬、冒號位置與數值起始 X 座標
-            ctx.font = `800 ${infoSize}px ${fontFamily}`;
-            const labelColW = Math.ceil(ctx.measureText('合約編號').width);
-            const colonW = Math.ceil(ctx.measureText('：').width);
-            const colonX = padX + labelColW;
-            const valueX = colonX + colonW;
-            const valueMaxW = Math.max(120, width - padX - valueX);
+            let curY = topStartY;
+            for (const row of prepared) {
+                const rowFontSize = Math.min(row.size, totalVisualLines >= 7 ? 22 : row.size);
+                drawJustifiedLabel(ctx, row.label, xLeft, curY, labelColW, row.weight, rowFontSize, fontFamily);
+                ctx.font = `${row.weight} ${rowFontSize}px ${fontFamily}`;
+                ctx.textAlign = 'left';
+                ctx.fillText('：', xLeft + labelColW, curY);
 
-            const drawTopField = (label, value, rowY, valSize = infoSize, valWeight = '800') => {
-                ctx.font = `800 ${infoSize}px ${fontFamily}`;
-                drawJustifiedLabel(ctx, label, padX, rowY, labelColW);
-                ctx.fillText('：', colonX, rowY);
-                const valY = valSize > infoSize ? rowY - 1 : rowY;
-                drawFittedText(ctx, value, valueX, valY, valueMaxW, valSize, valWeight);
-            };
-
-            let y = 8;
-
-            // 1. 客戶（標題與冒號跟齊直線，客戶名稱加粗放大）
-            drawTopField('客戶', target.clientName || '—', y, clientSize, '900');
-            y += lineStep;
-
-            // 2. 合約編號（如有）
-            if (hasContract) {
-                drawTopField('合約編號', target.contractNo, y);
-                y += lineStep;
+                if (row.lines.length === 1) {
+                    drawFittedText(ctx, row.lines[0], valueX, curY, valueMaxW, row.weight, rowFontSize, 16, fontFamily, 'left');
+                    curY += stepY;
+                } else {
+                    for (let li = 0; li < row.lines.length; li++) {
+                        drawFittedText(ctx, row.lines[li], valueX, curY, valueMaxW, row.weight, rowFontSize, 15, fontFamily, 'left');
+                        curY += stepY;
+                    }
+                }
             }
 
-            // 3. 地點（支援最多 2 行折行，第 2 行自動對齊內容左邊）
-            ctx.font = `800 ${infoSize}px ${fontFamily}`;
-            drawJustifiedLabel(ctx, '地點', padX, y, labelColW);
-            ctx.fillText('：', colonX, y);
-            const finalLocLines = wrapTextLines(ctx, displayLoc, valueMaxW, 2);
-            finalLocLines.forEach((line, idx) => {
-                ctx.fillText(line, valueX, y + idx * locLineGap);
-            });
-            y += finalLocLines.length > 1 ? (locLineGap * 2 + 4) : lineStep;
-
-            // 4. 產品
-            drawTopField('產品', productText, y);
-            y += lineStep;
-
-            // 5. 交貨車牌
-            drawTopField('交貨車牌', target.vehiclePlate || '—', y);
-            y += lineStep;
-
-            // 6. 交貨日期
-            drawTopField('交貨日期', dateStr, y);
-            y += lineStep - 4;
-
-            // 分隔線（自動居中於上方資料與下方數量區塊之間）
-            const bottomRowGap = highlightSize + 9;
-            const bottomBlockHeight = highlightSize + bottomRowGap + 4;
-            const bottomStartY = Math.max(y + 10, height - bottomBlockHeight - 8);
-            const dividerY = Math.round((y + bottomStartY) / 2);
-
+            // 中間分隔線
+            ctx.strokeStyle = '#000000';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.moveTo(padX, dividerY);
-            ctx.lineTo(width - padX, dividerY);
+            ctx.moveTo(xLeft, dividerY);
+            ctx.lineTo(xRight, dividerY);
             ctx.stroke();
 
-            // 7 & 8. 本次入油數量 & 入油機械數量（6 字標題同樣精準對齊冒號）
-            ctx.font = `800 ${highlightSize}px ${fontFamily}`;
-            const bottomLabelW = Math.ceil(ctx.measureText('本次入油數量').width);
-            const bottomColonW = Math.ceil(ctx.measureText('：').width);
-            const bottomColonX = padX + bottomLabelW;
-            const bottomValueX = bottomColonX + bottomColonW;
+            // 下方總數區（適度收細字體，冒號對齊，頁碼齊底）
+            const sumSize = 21;
+            ctx.font = `800 ${sumSize}px ${fontFamily}`;
+            const sumLabelW = ctx.measureText('本次入油數量').width;
+            const sumColonW = ctx.measureText('：').width;
+            const sumValX = xLeft + sumLabelW + sumColonW;
 
-            drawJustifiedLabel(ctx, '本次入油數量', padX, bottomStartY, bottomLabelW);
-            ctx.fillText('：', bottomColonX, bottomStartY);
-            drawFittedText(ctx, `${DieselStore.formatLiters(totalL)} 公升`, bottomValueX, bottomStartY, Math.max(80, width - padX - bottomValueX), highlightSize, '800');
+            const sumY1 = dividerY + 30;
+            const sumY2 = dividerY + 60;
 
-            const bottomY2 = bottomStartY + bottomRowGap;
-            const pageLabel = `第 1/${totalPages} 頁`;
-            ctx.font = `700 16px ${fontFamily}`;
-            const pageLabelW = ctx.measureText(pageLabel).width + 10;
+            drawJustifiedLabel(ctx, '本次入油數量', xLeft, sumY1, sumLabelW, 800, sumSize, fontFamily);
+            ctx.font = `800 ${sumSize}px ${fontFamily}`;
+            ctx.textAlign = 'left';
+            ctx.fillText('：', xLeft + sumLabelW, sumY1);
+            drawFittedText(ctx, `${totalLiters} 公升`, sumValX, sumY1, xRight - sumValX, 900, sumSize, 16, fontFamily, 'left');
 
-            ctx.font = `800 ${highlightSize}px ${fontFamily}`;
-            drawJustifiedLabel(ctx, '入油機械數量', padX, bottomY2, bottomLabelW);
-            ctx.fillText('：', bottomColonX, bottomY2);
-            drawFittedText(ctx, `${target.records.length} 部`, bottomValueX, bottomY2, Math.max(60, width - padX - pageLabelW - bottomValueX), highlightSize, '800');
+            drawJustifiedLabel(ctx, '入油機械數量', xLeft, sumY2, sumLabelW, 800, sumSize, fontFamily);
+            ctx.font = `800 ${sumSize}px ${fontFamily}`;
+            ctx.textAlign = 'left';
+            ctx.fillText('：', xLeft + sumLabelW, sumY2);
 
-            // 右下角頁碼（與最後一行齊底）
-            ctx.font = `700 16px ${fontFamily}`;
+            const pageText = `第 1 頁 / 共 ${totalPages} 頁`;
+            ctx.font = `800 15px ${fontFamily}`;
+            const pageW = ctx.measureText(pageText).width;
+            drawFittedText(ctx, `${machineCount} 部`, sumValX, sumY2, (xRight - pageW - 10) - sumValX, 900, sumSize, 16, fontFamily, 'left');
+
+            ctx.font = `800 15px ${fontFamily}`;
             ctx.textAlign = 'right';
-            ctx.fillText(pageLabel, width - padX, bottomY2 + highlightSize - 16);
+            ctx.fillText(pageText, xRight, sumY2);
         }
 
-        function renderDetailPageToCanvas(ctx, target, pageIndex, totalPages, width, height) {
+        function renderDetailPageToCanvas(ctx, width, height, target, pageIndex, totalPages, offsetX, offsetY) {
+            const fontFamily = '"PingFang HK", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
             const detailIndex = pageIndex - 1;
             const perPage = DieselStore.ITEMS_PER_DETAIL_PAGE;
-            const rows = target.records.slice(detailIndex * perPage, (detailIndex + 1) * perPage);
-            const columnCount = rows.length <= 7 ? 1 : 2;
-            const padX = 12;
-            const colGap = 14;
-            const colW = columnCount === 1
-                ? (width - padX * 2)
-                : Math.floor((width - padX * 2 - colGap) / 2);
+            const chunk = target.records.slice(detailIndex * perPage, (detailIndex + 1) * perPage);
+            const startNum = detailIndex * perPage + 1;
+            const isDual = chunk.length > 7;
+            const is55 = width <= 445;
 
-            const fontFamily = '-apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif';
             ctx.fillStyle = '#000000';
             ctx.strokeStyle = '#000000';
             ctx.textBaseline = 'alphabetic';
 
-            // 單欄時依筆數動態放大（5 部以內用 28px 超大字體，6-7 部用 25px）；雙欄亦放大至 19px，僅表頭下加橫線
-            const isFewSingle = columnCount === 1 && rows.length <= 5;
-            const headerSize = columnCount === 1 ? 23 : 18;
-            const itemSize = columnCount === 1 ? (isFewSingle ? 28 : 25) : 19;
-            const rowH = columnCount === 1 ? (isFewSingle ? 42 : 36) : 36;
+            if (!isDual) {
+                // 1–7 部機械：單欄特大粗體 + 表頭底線
+                const marginX = 14;
+                const xLeft = marginX + offsetX;
+                const xRight = width - marginX + offsetX;
+                const headerY = 28 + offsetY;
+                const lineY = headerY + 9;
 
-            for (let col = 0; col < columnCount; col++) {
-                const xLeft = padX + col * (colW + colGap);
-                const xRight = xLeft + colW;
-                let y = 28;
+                ctx.font = `900 22px ${fontFamily}`;
+                ctx.textAlign = 'left';
+                ctx.fillText('機身編號', xLeft, headerY);
+                ctx.textAlign = 'right';
+                ctx.fillText('數量(L)', xRight, headerY);
 
-                // 表頭＋表頭下方分隔橫線
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.moveTo(xLeft, lineY);
+                ctx.lineTo(xRight, lineY);
+                ctx.stroke();
+
+                const fontSize = chunk.length <= 5 ? 28 : 26;
+                const rowH = chunk.length <= 5 ? 42 : 35;
+                const firstRowY = lineY + fontSize + 8;
+
+                chunk.forEach((r, idx) => {
+                    const y = firstRowY + idx * rowH;
+                    const litersStr = `${DieselStore.formatLiters(r.liters)} L`;
+                    ctx.font = `900 ${fontSize}px ${fontFamily}`;
+                    const litersW = ctx.measureText(litersStr).width;
+                    ctx.textAlign = 'right';
+                    ctx.fillText(litersStr, xRight, y);
+
+                    const idText = `${startNum + idx}. ${r.machineId}`;
+                    drawFittedText(ctx, idText, xLeft, y, (xRight - xLeft) - litersW - 14, 800, fontSize, 16, fontFamily, 'left');
+                });
+
+                const footerTextY = height - 8 + offsetY;
+                ctx.font = `800 15px ${fontFamily}`;
+                ctx.textAlign = 'right';
+                ctx.fillText(`第 ${pageIndex + 1} 頁 / 共 ${totalPages} 頁`, xRight, footerTextY);
+                return;
+            }
+
+            // 8–14 部機械：雙欄放大字體（縮窄左右邊距並均衡分配行距，盡用空間）
+            const marginX = 8;
+            const colGap = is55 ? 12 : 16;
+            const colW = (width - marginX * 2 - colGap) / 2;
+            const leftCount = Math.ceil(chunk.length / 2); // 8→4+4, 9→5+4, ..., 14→7+7
+            const columns = [
+                { items: chunk.slice(0, leftCount), x: marginX + offsetX, offset: startNum },
+                { items: chunk.slice(leftCount), x: marginX + colW + colGap + offsetX, offset: startNum + leftCount }
+            ];
+
+            const headerSize = is55 ? 18 : 20;
+            const headerY = 24 + offsetY;
+            const lineY = headerY + 7;
+
+            let itemFontSize, rowH;
+            if (leftCount <= 5) {
+                itemFontSize = is55 ? 23 : 25;
+                rowH = 44;
+            } else if (leftCount === 6) {
+                itemFontSize = is55 ? 22 : 24;
+                rowH = 40;
+            } else {
+                itemFontSize = is55 ? 21.5 : 23.5;
+                rowH = 36;
+            }
+            const firstRowY = lineY + itemFontSize + 6;
+
+            columns.forEach(col => {
+                const colRight = col.x + colW;
+
+                // 表頭 + 表頭底線
                 ctx.font = `900 ${headerSize}px ${fontFamily}`;
                 ctx.textAlign = 'left';
-                ctx.fillText('機身編號', xLeft, y);
+                ctx.fillText('機身編號', col.x, headerY);
                 ctx.textAlign = 'right';
-                ctx.fillText('數量(L)', xRight, y);
+                ctx.fillText('數量(L)', colRight, headerY);
 
                 ctx.lineWidth = 2;
                 ctx.beginPath();
-                ctx.moveTo(xLeft, y + 7);
-                ctx.lineTo(xRight, y + 7);
+                ctx.moveTo(col.x, lineY);
+                ctx.lineTo(colRight, lineY);
                 ctx.stroke();
 
-                y += 8;
+                // 機械明細列（無分隔橫線，長名稱自動微縮防撞字）
+                col.items.forEach((r, idx) => {
+                    const y = firstRowY + idx * rowH;
+                    const litersStr = `${DieselStore.formatLiters(r.liters)}L`;
+                    const litersMaxW = Math.floor(colW * 0.36);
+                    drawFittedText(ctx, litersStr, colRight, y, litersMaxW, 900, itemFontSize, 15, fontFamily, 'right');
+                    const actualLitersW = Math.min(litersMaxW, ctx.measureText(litersStr).width);
 
-                // 機械列表（放大字體、行與行之間維持無橫線）
-                const slice = rows.slice(col * 7, col * 7 + 7);
-                slice.forEach((item, rIdx) => {
-                    const globalIdx = detailIndex * perPage + col * 7 + rIdx + 1;
-                    y += rowH;
-
-                    const qtyStr = `${DieselStore.formatLiters(item.liters)} L`;
-                    ctx.font = `900 ${itemSize}px ${fontFamily}`;
-                    const qtyW = ctx.measureText(qtyStr).width + 10;
-
-                    ctx.textAlign = 'right';
-                    ctx.fillText(qtyStr, xRight, y);
-
-                    ctx.font = `800 ${itemSize}px ${fontFamily}`;
-                    ctx.textAlign = 'left';
-                    let label = `${globalIdx}. ${item.machineId}`;
-                    const maxLabelW = colW - qtyW;
-                    while (ctx.measureText(label).width > maxLabelW && label.length > 2) {
-                        label = label.slice(0, -2) + '…';
-                    }
-                    ctx.fillText(label, xLeft, y);
+                    const idText = `${col.offset + idx}.${r.machineId}`;
+                    const idMaxW = colW - actualLitersW - 6;
+                    drawFittedText(ctx, idText, col.x, y, idMaxW, 800, itemFontSize, 14, fontFamily, 'left');
                 });
-            }
+            });
 
             // 頁尾（無橫線，只保留頁碼）
-            const footerTextY = height - 10;
-            ctx.font = `800 16px ${fontFamily}`;
+            const footerTextY = height - 6 + offsetY;
+            ctx.font = `800 15px ${fontFamily}`;
             ctx.textAlign = 'right';
-            ctx.fillText(`第 ${pageIndex + 1} 頁 / 共 ${totalPages} 頁`, width - padX, footerTextY);
+            ctx.fillText(`第 ${pageIndex + 1} 頁 / 共 ${totalPages} 頁`, width - marginX + offsetX, footerTextY);
         }
 
         function renderPageToCanvas(target, pageIndex, scale = 1) {
             const { width, height } = getCanvasDimensions();
-            const totalPages = getTotalPrintPages(target.records);
             const canvas = document.getElementById('hidden-print-canvas');
-            const renderScale = Math.max(1, Number(scale || 1));
-
-            canvas.width = Math.round(width * renderScale);
-            canvas.height = Math.round(height * renderScale);
-
+            canvas.width = Math.round(width * scale);
+            canvas.height = Math.round(height * scale);
             const ctx = canvas.getContext('2d', { willReadFrequently: true });
-            ctx.setTransform(1, 0, 0, 1, 0, 0);
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            // 下載高清 PNG 時關閉熱敏打印頭偏移，保持畫面工整置中
-            const offsetX = renderScale === 1 ? Number(appState.settings.offsetX || 0) : 0;
-            const offsetY = renderScale === 1 ? Number(appState.settings.offsetY || 0) : 0;
+            ctx.setTransform(scale, 0, 0, scale, 0, 0);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
 
-            ctx.save();
-            ctx.scale(renderScale, renderScale);
-            ctx.translate(offsetX, offsetY);
+            const totalPages = getTotalPrintPages(target.records);
+            const offsetX = Number(appState.settings.offsetX || 0);
+            const offsetY = Number(appState.settings.offsetY || 0);
+
             if (pageIndex === 0) {
-                renderCoverToCanvas(ctx, target, totalPages, width, height);
+                renderCoverPageToCanvas(ctx, width, height, target, totalPages, offsetX, offsetY);
             } else {
-                renderDetailPageToCanvas(ctx, target, pageIndex, totalPages, width, height);
+                renderDetailPageToCanvas(ctx, width, height, target, pageIndex, totalPages, offsetX, offsetY);
             }
-            ctx.restore();
 
-            return {
-                canvas,
-                imageData: renderScale === 1 ? ctx.getImageData(0, 0, canvas.width, canvas.height) : null
-            };
+            const imageData = scale === 1 ? ctx.getImageData(0, 0, canvas.width, canvas.height) : null;
+            return { canvas, imageData };
         }
 
         /* =========================================================================
-         * 8. 藍牙連線、正式列印與 PNG 下載
+         * 5. 藍牙連線、多頁高速列印與 4 倍高清 PNG 下載
          * ========================================================================= */
         function updateBluetoothStatusUI(text, connected) {
             const btn = document.getElementById('bt-connect-btn');
@@ -3224,13 +3158,10 @@
                 const info = await NiimbotB3SDriver.connect(() => {
                     updateBluetoothStatusUI('已斷線', false);
                 });
-                const protoInfo = NiimbotB3SDriver.getProtocolInfo();
-                const idText = info.modelId ? ` · Model ID ${info.modelId}` : '';
                 updateBluetoothStatusUI('已連線', true);
-                showModal(
-                    '連接成功',
-                    `已連接精臣打印機：${info.name}\n自動識別：${protoInfo.label}${idText}`
-                );
+                const proto = NiimbotB3SDriver.getProtocolInfo();
+                const idHint = proto.modelId ? `（Model ID: ${proto.modelId}）` : '';
+                showModal('藍牙連接成功', `已連接：${info.name}\n自動識別協議：${proto.label}${idHint}\n\n可直接點擊「藍牙直接列印」。`);
             } catch (err) {
                 updateBluetoothStatusUI('連接打印機', false);
                 if (err && err.message === 'NO_WEB_BLUETOOTH') {
@@ -3265,35 +3196,58 @@
             btn.disabled = true;
 
             try {
-                // 預先渲染所有頁面之 1x 原生 203 DPI 點陣圖，避免多份列印重複繪製
-                const renderedPages = [];
+                const encodedPages = [];
                 for (let p = 0; p < totalPages; p++) {
                     const { imageData } = renderPageToCanvas(target, p, 1);
-                    renderedPages.push(imageData);
+                    encodedPages.push({
+                        width: imageData.width,
+                        height: imageData.height,
+                        rows: NiimbotB3SDriver.convertImageToRows(imageData)
+                    });
                 }
 
-                // 逐份順序分套列印：第 1 份 (1→2→3→4...) -> 第 2 份 (1→2→3→4...) -> 第 3 份...
-                for (let c = 0; c < copies; c++) {
+                const printOrder = appState.settings.printOrder || 'collated';
+                const jobQueue = [];
+
+                if (printOrder === 'grouped') {
                     for (let p = 0; p < totalPages; p++) {
-                        const pageLabel = p === 0 ? '總單' : `明細 ${p}`;
-                        btnText.textContent = `列印中：第 ${c + 1}/${copies} 份 · 第 ${p + 1}/${totalPages} 頁 (${pageLabel})...`;
-                        updateBluetoothStatusUI(`第${c + 1}份 ${p + 1}/${totalPages}`, true);
-
-                        await NiimbotB3SDriver.printPage(renderedPages[p], {
-                            density: appState.settings.density,
-                            copies: 1,
-                            printSpeed: appState.settings.printSpeed
+                        jobQueue.push({
+                            ...encodedPages[p],
+                            copies,
+                            meta: {
+                                btnLabel: `列印中：第 ${p + 1}/${totalPages} 頁 (連印 ${copies} 份)...`,
+                                pillLabel: `頁 ${p + 1}/${totalPages}`
+                            }
                         });
-
-                        const isLastSheet = (c === copies - 1 && p === totalPages - 1);
-                        if (!isLastSheet) {
-                            await new Promise(r => setTimeout(r, 800));
+                    }
+                } else {
+                    for (let c = 0; c < copies; c++) {
+                        for (let p = 0; p < totalPages; p++) {
+                            const pageTag = p === 0 ? '總單' : `明細 ${p}`;
+                            jobQueue.push({
+                                ...encodedPages[p],
+                                copies: 1,
+                                meta: {
+                                    btnLabel: `列印中：第 ${c + 1}/${copies} 份 · 第 ${p + 1}/${totalPages} 頁 (${pageTag})...`,
+                                    pillLabel: `第${c + 1}份 ${p + 1}/${totalPages}`
+                                }
+                            });
                         }
                     }
                 }
 
+                await NiimbotB3SDriver.printBatch(jobQueue, {
+                    density: appState.settings.density,
+                    printSpeed: appState.settings.printSpeed,
+                    onProgress: (_idx, _len, meta) => {
+                        if (meta && meta.btnLabel) btnText.textContent = meta.btnLabel;
+                        if (meta && meta.pillLabel) updateBluetoothStatusUI(meta.pillLabel, true);
+                    }
+                });
+
                 updateBluetoothStatusUI('已連線', true);
-                showModal('列印完成', `已按順序分套列印 ${copies} 份（每份 ${totalPages} 頁，共 ${totalPages * copies} 張標籤）！`);
+                const modeText = printOrder === 'grouped' ? '同頁連印' : '順頁分套';
+                showModal('列印完成', `已以「${modeText}」完成列印 ${copies} 份（每份 ${totalPages} 頁，共 ${totalPages * copies} 張標籤）！`);
             } catch (err) {
                 console.error('Print error:', err);
                 const connected = NiimbotB3SDriver.isConnected();
@@ -3318,62 +3272,47 @@
         }
 
         function downloadReceiptPng() {
-            dismissKeyboard();
             const target = getActivePrintTarget();
             const totalPages = getTotalPrintPages(target.records);
             if (!totalPages) {
-                showModal('提示', '沒有可下載的交貨記錄！');
+                showModal('提示', '沒有可下載的標籤內容！');
                 return;
             }
-            try {
-                // 以 4 倍高清向量倍率輸出（60x40mm = 1920x1280，55x40mm = 1760x1280），確保電腦檢視清晰銳利
-                const { canvas } = renderPageToCanvas(target, currentPreviewPage, 4);
-                const dateTag = formatDateDDMMYYYY(target.createdAt).replace(/\//g, '');
-                const siteTag = (target.siteCode || 'LABEL').replace(/[^0-9A-Za-z_-]/g, '');
-                const pageTag = currentPreviewPage === 0 ? 'Cover' : `Detail${currentPreviewPage}`;
-                const filename = `FuelAI_${dateTag}_${siteTag}_P${currentPreviewPage + 1}_${pageTag}.png`;
+            // 使用 4 倍高清向量渲染（60x40 => 1920x1280，55x40 => 1760x1280）
+            const { canvas } = renderPageToCanvas(target, currentPreviewPage, 4);
+            const codePart = (target.siteCode || target.clientName || 'Label').replace(/[^0-9A-Za-z\u4e00-\u9fff_-]/g, '');
+            const pageTag = currentPreviewPage === 0 ? 'Cover' : `P${currentPreviewPage + 1}`;
+            const filename = `FuelAI_${codePart}_${pageTag}.png`;
 
-                if (canvas.toBlob) {
-                    canvas.toBlob(blob => {
-                        if (blob) {
-                            triggerDownload(blob, filename);
-                        } else {
-                            showModal('下載失敗', '無法產生 PNG 圖片檔案。');
-                        }
-                    }, 'image/png');
-                } else {
-                    const dataUrl = canvas.toDataURL('image/png');
-                    const a = document.createElement('a');
-                    a.href = dataUrl;
-                    a.download = filename;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                }
-            } catch (err) {
-                console.error('PNG export error:', err);
-                showModal('下載失敗', err.message || '產生標籤圖片時發生錯誤。');
+            if (canvas.toBlob) {
+                canvas.toBlob(blob => {
+                    if (blob) triggerDownload(blob, filename);
+                }, 'image/png');
+            } else {
+                const a = document.createElement('a');
+                a.href = canvas.toDataURL('image/png');
+                a.download = filename;
+                a.click();
             }
         }
 
         /* =========================================================================
-         * 9. 系統設定彈窗、自訂地盤代碼庫與備份／同步
+         * 6. 系統設定、自訂地盤管理、JSON/CSV 匯出與公司 ERP 聯網同步
          * ========================================================================= */
         function openSettingsModal() {
             dismissKeyboard();
-            const s = appState.settings;
-            document.getElementById('set-print-speed').value = s.printSpeed || 'normal';
-            document.getElementById('set-density').value = String(s.density || 3);
-            document.getElementById('set-offset-x').value = String(s.offsetX || 0);
-            document.getElementById('set-offset-y').value = String(s.offsetY || 0);
-            document.getElementById('set-api-url').value = s.apiUrl || '';
-            document.getElementById('set-api-key').value = s.apiKey || '';
+            document.getElementById('set-print-order').value = appState.settings.printOrder || 'collated';
+            document.getElementById('set-print-speed').value = appState.settings.printSpeed || 'normal';
+            document.getElementById('set-density').value = String(appState.settings.density || 3);
+            document.getElementById('set-offset-x').value = String(appState.settings.offsetX || 0);
+            document.getElementById('set-offset-y').value = String(appState.settings.offsetY || 0);
+            document.getElementById('set-api-url').value = appState.settings.apiUrl || '';
+            document.getElementById('set-api-key').value = appState.settings.apiKey || '';
 
             const modelInfoEl = document.getElementById('set-printer-model-info');
             if (NiimbotB3SDriver.isConnected()) {
                 const proto = NiimbotB3SDriver.getProtocolInfo();
-                const idText = proto.modelId ? `（Model ID: ${proto.modelId}）` : '';
-                modelInfoEl.textContent = `目前連線：${NiimbotB3SDriver.getDeviceName()} · 已自動啟用 ${proto.label}${idText}`;
+                modelInfoEl.textContent = `目前已連線：${proto.label}${proto.modelId ? `（Model ID: ${proto.modelId}）` : ''}`;
             } else {
                 modelInfoEl.textContent = '尚未連線。連線時會自動偵測新版 B3S (B1) 或舊版 B3S (D110) 協議，無需手動切換。';
             }
@@ -3387,241 +3326,213 @@
         }
 
         function saveSettingsFromUI() {
-            const clamp = (val, min, max, fallback) => {
-                const n = Number(val);
-                if (!Number.isFinite(n)) return fallback;
-                return Math.max(min, Math.min(max, Math.round(n)));
-            };
-
-            appState.settings.printSpeed = document.getElementById('set-print-speed').value === 'fast' ? 'fast' : 'normal';
-            appState.settings.density = clamp(document.getElementById('set-density').value, 1, 5, 3);
-            appState.settings.offsetX = clamp(document.getElementById('set-offset-x').value, -20, 20, 0);
-            appState.settings.offsetY = clamp(document.getElementById('set-offset-y').value, -20, 20, 0);
-            appState.settings.apiUrl = document.getElementById('set-api-url').value.trim();
-            appState.settings.apiKey = document.getElementById('set-api-key').value.trim();
-
+            appState.settings.printOrder = document.getElementById('set-print-order').value === 'grouped' ? 'grouped' : 'collated';
+            appState.settings.printSpeed = document.getElementById('set-print-speed').value || 'normal';
+            appState.settings.density = Math.min(5, Math.max(1, Number(document.getElementById('set-density').value || 3)));
+            appState.settings.offsetX = Math.max(-20, Math.min(20, Number(document.getElementById('set-offset-x').value || 0)));
+            appState.settings.offsetY = Math.max(-20, Math.min(20, Number(document.getElementById('set-offset-y').value || 0)));
+            appState.settings.apiUrl = (document.getElementById('set-api-url').value || '').trim();
+            appState.settings.apiKey = (document.getElementById('set-api-key').value || '').trim();
             DieselStore.save(appState);
             updateNetworkBadge();
         }
 
         function renderCustomSitesList() {
-            const container = document.getElementById('custom-sites-list');
+            const box = document.getElementById('custom-sites-list');
             const list = appState.customSites || [];
             if (!list.length) {
-                container.innerHTML = `<p class="hint-text" style="margin-top:2px;">目前尚未新增自訂地盤代碼（已內置 50 個中國建築地盤）。</p>`;
+                box.innerHTML = `<div style="font-size:10.5px; color:var(--text-muted); text-align:center; padding:6px;">尚未有自訂新增地盤（已內置 50 個中國建築地盤）</div>`;
                 return;
             }
-            container.innerHTML = list.map(item => `
+            box.innerHTML = list.map(s => `
                 <div class="custom-site-item">
                     <div class="custom-site-meta">
-                        <strong style="color:#6ee7b7;">${escapeHtml(item.code)} · ${escapeHtml(item.clientName || '未填客戶')}</strong>
-                        <span style="color:#d4d4d8; font-size:10px;">${escapeHtml(item.siteName)}${item.contractNo ? ' (' + escapeHtml(item.contractNo) + ')' : ''}</span>
+                        <span style="font-weight:800; color:#6ee7b7;">${escapeHtml(s.code)} · ${escapeHtml(s.clientName || '未填客戶')}</span>
+                        <span style="color:#d4d4d8;">${escapeHtml(s.siteName)}${s.contractNo ? ` (${escapeHtml(s.contractNo)})` : ''}</span>
                     </div>
-                    <button type="button" class="btn btn-secondary btn-sm" style="color:#f87171; min-height:24px; padding:2px 8px; font-size:10px;" onclick="deleteCustomSite('${escapeHtml(item.code)}')">刪除</button>
+                    <button type="button" class="btn btn-secondary btn-sm" style="min-height:24px; padding:2px 8px; color:#f87171;" onclick="deleteCustomSite('${escapeHtml(s.code)}')">刪除</button>
                 </div>
             `).join('');
         }
 
         function addCustomSite() {
-            const codeEl = document.getElementById('new-site-code');
-            const clientEl = document.getElementById('new-site-client');
-            const contractEl = document.getElementById('new-site-contract');
-            const locEl = document.getElementById('new-site-location');
-
-            const code = codeEl.value.trim().toUpperCase();
-            const clientName = clientEl.value.trim();
-            const contractNo = contractEl.value.trim().toUpperCase();
-            const siteName = locEl.value.trim();
+            const code = (document.getElementById('new-site-code').value || '').trim().toUpperCase();
+            const clientName = (document.getElementById('new-site-client').value || '').trim();
+            const contractNo = (document.getElementById('new-site-contract').value || '').trim().toUpperCase();
+            const siteName = (document.getElementById('new-site-location').value || '').trim();
 
             if (!code || !siteName) {
-                showModal('資料未齊全', '請至少填寫「地盤代碼」同「項目名稱 / 地點地址」。');
+                showModal('資料未完整', '請填寫「代碼」及「項目名稱 / 地點地址」。');
                 return;
             }
-
-            const existingIdx = (appState.customSites || []).findIndex(s => s.code.toUpperCase() === code);
-            const entry = { code, clientName, contractNo, siteName };
-
-            if (existingIdx >= 0) {
-                appState.customSites[existingIdx] = entry;
-            } else {
-                appState.customSites.push(entry);
-            }
-
+            const next = (appState.customSites || []).filter(s => s.code.toUpperCase() !== code);
+            next.unshift({ code, clientName, contractNo, siteName });
+            appState.customSites = next;
             DieselStore.save(appState);
             populateSiteDatalist();
             renderCustomSitesList();
 
-            codeEl.value = '';
-            locEl.value = '';
-
-            // 如果目前入油畫面正好輸入咗同一個代碼，即時更新顯示
-            if ((appState.jobInfo.siteCode || '').toUpperCase() === code) {
-                handleSiteCodeInput(code);
-            }
-            showModal('已儲存地盤代碼', `代碼「${code}」已加入本機地盤庫。`);
+            document.getElementById('new-site-code').value = '';
+            document.getElementById('new-site-location').value = '';
+            showModal('已儲存地盤代碼', `已新增 / 更新地盤：${code}\n客戶：${clientName || '—'}\n地點：${siteName}`);
         }
 
         function deleteCustomSite(code) {
-            const upper = String(code || '').toUpperCase();
-            appState.customSites = (appState.customSites || []).filter(s => s.code.toUpperCase() !== upper);
+            appState.customSites = (appState.customSites || []).filter(s => s.code.toUpperCase() !== String(code).toUpperCase());
             DieselStore.save(appState);
             populateSiteDatalist();
             renderCustomSitesList();
         }
 
         function exportJsonBackup() {
-            try {
-                const nowTag = formatDateDDMMYYYY(new Date()).replace(/\//g, '');
-                const payload = JSON.stringify(appState, null, 2);
-                const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
-                triggerDownload(blob, `FuelAI_Backup_${nowTag}.json`);
-            } catch (err) {
-                showModal('匯出失敗', err.message || '無法產生備份檔案。');
-            }
+            const payload = JSON.stringify(appState, null, 2);
+            const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+            const dateTag = new Date().toISOString().slice(0, 10);
+            triggerDownload(blob, `FuelAI_Backup_${dateTag}.json`);
         }
 
         function importJsonBackup(event) {
-            const file = event && event.target && event.target.files ? event.target.files[0] : null;
+            const file = event.target.files && event.target.files[0];
+            event.target.value = '';
             if (!file) return;
             const reader = new FileReader();
             reader.onload = () => {
                 try {
                     const parsed = JSON.parse(String(reader.result || ''));
                     appState = DieselStore.normalize(parsed);
-                    reprintTargetOrder = null;
                     DieselStore.save(appState);
                     populateSiteDatalist();
-                    syncJobInputsFromState(true);
-                    refreshOperationUI();
+                    syncJobInfoInputs();
                     renderCustomSitesList();
+                    renderAll();
                     updateNetworkBadge();
                     closeSettingsModal();
-                    showModal('還原成功', `已匯入 ${appState.orders.length} 筆歷史訂單與 ${appState.current.length} 筆目前記錄。`);
-                } catch (err) {
-                    showModal('匯入失敗', '備份檔案格式不正確或已損毀。');
-                } finally {
-                    event.target.value = '';
+                    showModal('還原成功', `已成功匯入備份（共 ${appState.orders.length} 筆歷史訂單、${appState.customSites.length} 個自訂地盤）。`);
+                } catch (_) {
+                    showModal('匯入失敗', 'JSON 檔案格式無效，請確認是否為 FuelAI 匯出的備份檔。');
                 }
             };
             reader.readAsText(file, 'utf-8');
         }
 
-        function csvEscape(value) {
-            const str = String(value == null ? '' : value);
-            if (/[",\r\n]/.test(str)) {
-                return `"${str.replace(/"/g, '""')}"`;
-            }
-            return str;
+        function csvCell(val) {
+            const s = String(val == null ? '' : val);
+            return `"${s.replace(/"/g, '""')}"`;
         }
 
         function exportCsvReport() {
             if (!appState.orders.length) {
-                showModal('提示', '目前尚無已完結的歷史訂單可供匯出。');
+                showModal('無可匯出訂單', '尚未有已封存的歷史訂單可供匯出。');
                 return;
             }
-            const headers = [
-                '訂單編號', '日期時間', '客戶名稱', '合約編號', '地盤代碼', '地點',
-                '產品', '交貨車牌', '機身編號', '單機入油量(L)', '累計油錶(L)',
-                '本次總升數(L)', '本次機械數', '同步狀態'
-            ];
-            const lines = [headers.map(csvEscape).join(',')];
+            const headers = ['訂單編號', '交貨日期時間', '地盤代碼', '客戶名稱', '合約編號', '地點', '產品', '交貨車牌', '序號', '機身編號', '入油量(L)', '累計油錶(L)', '本單機械總數', '本單總升數(L)'];
+            const lines = [headers.map(csvCell).join(',')];
 
-            appState.orders.forEach(order => {
-                const dateText = formatDateTimeShort(order.createdAt);
-                const locText = formatDisplayLocation(order.siteCode, order.siteName);
-                const prodText = formatProductDisplay(order.product, order.clientName);
-                const syncText = order.synced ? '已同步' : '未同步';
-                order.records.forEach(r => {
+            appState.orders.forEach(o => {
+                const d = new Date(o.createdAt);
+                const dtStr = isNaN(d.getTime()) ? o.createdAt : d.toLocaleString('zh-Hant-HK', { hour12: false });
+                const prodText = formatProductDisplay(o.product, o.clientName);
+                const locText = formatLocationText(o);
+                o.records.forEach((r, idx) => {
                     lines.push([
-                        order.orderId,
-                        dateText,
-                        order.clientName,
-                        order.contractNo,
-                        order.siteCode,
+                        o.orderId,
+                        dtStr,
+                        o.siteCode || '',
+                        o.clientName || '',
+                        o.contractNo || '',
                         locText,
                         prodText,
-                        order.vehiclePlate,
+                        o.vehiclePlate || '',
+                        idx + 1,
                         r.machineId,
                         DieselStore.formatLiters(r.liters),
                         DieselStore.formatLiters(r.cumulativeTotal),
-                        DieselStore.formatLiters(order.totalLiters),
-                        order.machineCount,
-                        syncText
-                    ].map(csvEscape).join(','));
+                        o.machineCount,
+                        DieselStore.formatLiters(o.totalLiters)
+                    ].map(csvCell).join(','));
                 });
             });
 
-            const nowTag = formatDateDDMMYYYY(new Date()).replace(/\//g, '');
-            const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-            triggerDownload(blob, `FuelAI_Report_${nowTag}.csv`);
+            const bom = '\uFEFF';
+            const blob = new Blob([bom + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+            const dateTag = new Date().toISOString().slice(0, 10);
+            triggerDownload(blob, `FuelAI_Report_${dateTag}.csv`);
         }
 
         async function syncOrdersToCompany() {
-            saveSettingsFromUI();
-            const apiUrl = appState.settings.apiUrl;
-            if (!apiUrl) {
-                showModal('未設定公司系統網址', '目前為純離線模式。日後如有公司 ERP / Webhook 網址，填入上方欄位即可一鍵同步未上傳訂單。');
+            const url = (appState.settings.apiUrl || '').trim();
+            if (!url) {
+                showModal('尚未設定 API 網址', '請先填寫公司系統 API 網址（Webhook / ERP），留空則維持純離線運作。');
                 return;
             }
             const unsynced = appState.orders.filter(o => !o.synced);
             if (!unsynced.length) {
-                showModal('同步狀態', '所有歷史訂單均已同步完成，沒有待上傳項目。');
+                showModal('同步狀態', '全部歷史訂單已經同步完成，沒有待上傳資料。');
                 return;
             }
 
             const btn = document.getElementById('btn-sync-erp');
             btn.disabled = true;
-            btn.textContent = `同步中 (${unsynced.length} 單)...`;
+            btn.textContent = `同步中 (${unsynced.length} 筆)...`;
 
+            let okCount = 0;
             try {
                 const headers = { 'Content-Type': 'application/json' };
                 if (appState.settings.apiKey) {
                     headers['Authorization'] = `Bearer ${appState.settings.apiKey}`;
                 }
-                const response = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify({
-                        source: 'FuelAI',
-                        version: 2,
-                        exportedAt: new Date().toISOString(),
-                        orders: unsynced.map(o => ({
-                            ...o,
-                            productDisplay: formatProductDisplay(o.product, o.clientName)
-                        }))
-                    })
-                });
-                if (!response.ok) {
-                    throw new Error(`伺服器回應錯誤 (HTTP ${response.status})`);
+                for (const order of unsynced) {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers,
+                        body: JSON.stringify(order)
+                    });
+                    if (res.ok) {
+                        order.synced = true;
+                        order.syncedAt = new Date().toISOString();
+                        okCount++;
+                    }
                 }
-                const syncedIds = new Set(unsynced.map(o => o.orderId));
-                const syncedAt = new Date().toISOString();
-                appState.orders = appState.orders.map(o =>
-                    syncedIds.has(o.orderId) ? { ...o, synced: true, syncedAt } : o
-                );
                 DieselStore.save(appState);
-                if (currentTab === 'history') renderHistoryTab();
-                showModal('同步成功', `已成功上傳 ${unsynced.length} 筆交貨訂單至公司系統！`);
+                renderRecordsAndHistory();
+                showModal('同步完成', `成功同步 ${okCount} / ${unsynced.length} 筆訂單到公司系統。`);
             } catch (err) {
-                showModal('同步失敗', `${err.message || '無法連線至公司系統'}\n\n資料仍安全保存在手機本機，稍後有網絡時可重試。`);
+                showModal('同步失敗', `未能連線至公司伺服器：${err.message || '請檢查網絡與 CORS 設定'}\n\n資料仍安全保存在本機。`);
             } finally {
                 btn.disabled = false;
                 btn.textContent = '立即同步未上傳訂單';
             }
         }
 
+        function updateNetworkBadge() {
+            const dot = document.getElementById('network-dot');
+            const text = document.getElementById('network-text');
+            const hasApi = Boolean((appState.settings.apiUrl || '').trim());
+            if (!hasApi) {
+                dot.className = 'status-dot offline';
+                text.textContent = '純離線模式';
+            } else if (navigator.onLine) {
+                dot.className = 'status-dot online';
+                text.textContent = '已連線公司系統';
+            } else {
+                dot.className = 'status-dot offline';
+                text.textContent = '離線暫存中';
+            }
+        }
+
         /* =========================================================================
-         * 10. 通用提示與確認彈窗（不使用 alert / confirm）
+         * 7. 通用提示與確認彈窗（取代 alert / confirm）
          * ========================================================================= */
+        function closeModal() {
+            document.getElementById('modal-dialog').classList.add('hidden');
+        }
+
         function showModal(title, message) {
-            dismissKeyboard();
-            const content = document.getElementById('modal-content');
-            content.innerHTML = `
+            const box = document.getElementById('modal-content');
+            box.innerHTML = `
                 <div class="modal-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"/>
-                        <line x1="12" y1="8" x2="12" y2="12"/>
-                        <line x1="12" y1="16" x2="12.01" y2="16"/>
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
                     </svg>
                 </div>
                 <h3 class="modal-title">${escapeHtml(title)}</h3>
@@ -3631,82 +3542,56 @@
             document.getElementById('modal-dialog').classList.remove('hidden');
         }
 
-        function showConfirmModal(title, message, confirmLabel, onConfirm) {
-            dismissKeyboard();
-            const content = document.getElementById('modal-content');
-            content.innerHTML = `
-                <div class="modal-icon">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"/>
-                        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
-                        <line x1="12" y1="17" x2="12.01" y2="17"/>
+        function showConfirmModal(title, message, onConfirm) {
+            const box = document.getElementById('modal-content');
+            box.innerHTML = `
+                <div class="modal-icon" style="background:var(--amber-bg); border-color:var(--amber-border); color:var(--amber);">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
                     </svg>
                 </div>
                 <h3 class="modal-title">${escapeHtml(title)}</h3>
                 <p class="modal-msg">${escapeHtml(message)}</p>
                 <div class="action-row" style="margin-top:4px;">
                     <button type="button" class="btn btn-secondary" onclick="closeModal()">取消</button>
-                    <button type="button" id="modal-confirm-action" class="btn btn-danger">${escapeHtml(confirmLabel || '確定')}</button>
+                    <button type="button" class="btn btn-danger" id="modal-confirm-btn">確定執行</button>
                 </div>
             `;
-            document.getElementById('modal-confirm-action').onclick = () => {
+            document.getElementById('modal-confirm-btn').onclick = () => {
                 closeModal();
                 if (typeof onConfirm === 'function') onConfirm();
             };
             document.getElementById('modal-dialog').classList.remove('hidden');
         }
 
-        function closeModal() {
-            document.getElementById('modal-dialog').classList.add('hidden');
-        }
-
         /* =========================================================================
-         * 11. 初始化事件綁定
+         * 8. 初始化與事件綁定
          * ========================================================================= */
-        document.addEventListener('DOMContentLoaded', () => {
-            // 修正舊暫存中若已直接輸入「客戶 地點」而未拆開的情況
-            if (!appState.jobInfo.clientName && !appState.jobInfo.siteName && appState.jobInfo.siteCode) {
-                const parsed = parseFreeformSiteText(appState.jobInfo.siteCode);
-                if (parsed) {
-                    appState.jobInfo.clientName = parsed.clientName;
-                    appState.jobInfo.siteName = parsed.siteName;
-                    DieselStore.save(appState);
-                }
-            }
-
+        window.addEventListener('DOMContentLoaded', () => {
             populateSiteDatalist();
-            syncJobInputsFromState(true);
-            refreshOperationUI();
+            syncJobInfoInputs();
+            renderAll();
             updateNetworkBadge();
 
-            // 處理中文輸入法組字事件，避免組字期間中斷拆字
-            const siteCodeEl = document.getElementById('op-site-code');
-            if (siteCodeEl) {
-                siteCodeEl.addEventListener('compositionstart', () => {
-                    isSiteCodeComposing = true;
-                });
-                siteCodeEl.addEventListener('compositionend', () => {
-                    isSiteCodeComposing = false;
-                    handleSiteCodeInput(siteCodeEl.value);
+            // 中文輸入法組字保護（防止打「聯創 東涌」時誤觸發截字）
+            const siteInput = document.getElementById('op-site-code');
+            if (siteInput) {
+                siteInput.addEventListener('compositionstart', () => { isComposingSiteInput = true; });
+                siteInput.addEventListener('compositionend', e => {
+                    isComposingSiteInput = false;
+                    handleSiteCodeInput(e.target.value);
                 });
             }
 
-            // 支援在入油量輸入框按鍵盤確認鍵直接登記下一部機
-            const amountEl = document.getElementById('op-amount');
-            if (amountEl) {
-                amountEl.addEventListener('keydown', e => {
+            // 在油量欄按 Enter 直接登記下一部機
+            const amtInput = document.getElementById('op-amount');
+            if (amtInput) {
+                amtInput.addEventListener('keydown', e => {
                     if (e.key === 'Enter') {
                         e.preventDefault();
                         nextMachine();
                     }
-                });
-            }
-
-            // 點擊彈窗外背景關閉設定面板
-            const settingsBackdrop = document.getElementById('settings-modal');
-            if (settingsBackdrop) {
-                settingsBackdrop.addEventListener('click', e => {
-                    if (e.target === settingsBackdrop) closeSettingsModal();
                 });
             }
 
