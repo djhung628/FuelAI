@@ -230,30 +230,6 @@
         .icon-btn:active { transform: scale(0.94); }
         .icon-btn:hover { background: #3f3f46; }
 
-        .bt-btn {
-            height: 36px;
-            padding: 0 12px;
-            border-radius: var(--radius-pill);
-            background: #27272a;
-            border: 1px solid #3f3f46;
-            color: #fff;
-            font-size: 11px;
-            font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            cursor: pointer;
-            transition: all 0.15s;
-            white-space: nowrap;
-        }
-        .bt-btn:active { transform: scale(0.96); }
-        .bt-btn.connected {
-            background: var(--emerald-bg);
-            border-color: var(--emerald-border);
-            color: #6ee7b7;
-        }
-        .bt-btn svg { color: var(--emerald); }
-
         /* ==================== 主內容區 ==================== */
         #main-content {
             flex: 1 1 0;
@@ -379,6 +355,50 @@
             align-items: center;
             gap: 8px;
             flex-shrink: 0;
+        }
+
+        /* 入油作業頁頂部精簡地盤提示列（零滾動設計） */
+        .op-site-bar {
+            background: var(--emerald-bg);
+            border: 1px solid var(--emerald-border);
+            border-radius: var(--radius-md);
+            padding: 8px 11px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+        .op-site-bar.empty {
+            background: var(--amber-bg);
+            border-color: var(--amber-border);
+        }
+        .op-site-bar-info {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+        .op-site-bar-main {
+            font-size: 12px;
+            font-weight: 800;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .op-site-bar-sub {
+            font-size: 10.5px;
+            font-weight: 600;
+            color: #a7f3d0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .op-site-bar.empty .op-site-bar-sub {
+            color: #fcd34d;
         }
 
         .custom-site-item {
@@ -577,6 +597,28 @@
             box-shadow: 0 4px 14px rgba(220, 38, 38, 0.3);
         }
         .btn-danger:hover { background: var(--red-hover); }
+
+        .btn-accent {
+            background: #d97706;
+            border-color: var(--amber);
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(245, 158, 11, 0.32);
+        }
+        .btn-accent:hover { background: var(--amber); }
+
+        .print-ble-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            border-radius: var(--radius-md);
+            background: var(--emerald-bg);
+            border: 1px solid var(--emerald-border);
+            font-size: 11px;
+            font-weight: 700;
+            color: #6ee7b7;
+        }
 
         /* ==================== 清單與歷史訂單區塊 ==================== */
         .split-section {
@@ -923,9 +965,9 @@
             backdrop-filter: blur(14px);
             -webkit-backdrop-filter: blur(14px);
             border-top: 1px solid #27272a;
-            padding: 8px 6px calc(8px + var(--safe-bottom)) 6px;
+            padding: 8px 2px calc(8px + var(--safe-bottom)) 2px;
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(5, 1fr);
         }
 
         .nav-btn {
@@ -936,12 +978,13 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 4px;
+            gap: 3px;
             padding: 4px 0;
             cursor: pointer;
-            font-size: 10.5px;
+            font-size: 10px;
             font-weight: 700;
             transition: color 0.15s;
+            white-space: nowrap;
         }
         .nav-btn.active {
             color: var(--emerald);
@@ -1059,12 +1102,6 @@
             </div>
 
             <div class="header-actions">
-                <button type="button" id="bt-connect-btn" class="bt-btn" onclick="connectPrinter()">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/>
-                    </svg>
-                    <span id="printer-status">連接打印機</span>
-                </button>
                 <button type="button" class="icon-btn" onclick="openSettingsModal()" aria-label="系統設定">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="3"/>
@@ -1076,30 +1113,30 @@
 
         <!-- 主內容區 -->
         <main id="main-content">
-            <!-- ==================== 分頁 1：入油作業 ==================== -->
-            <section id="view-operation" class="tab-view scroll-area">
+            <!-- ==================== 分頁 1：地盤資料（獨立輸入頁） ==================== -->
+            <section id="view-site" class="tab-view scroll-area">
                 <!-- 地盤代碼與車牌卡片 -->
                 <div class="job-info-card">
                     <div class="card-header" style="margin-bottom: 0;">
-                        <div class="card-title" style="font-size: 12px;">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <div class="card-title" style="font-size: 13px;">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
                                 <circle cx="12" cy="10" r="3"/>
                             </svg>
                             地盤代碼與車輛資料
                         </div>
-                        <button type="button" class="btn btn-secondary btn-sm" style="min-height:26px; padding:2px 8px; font-size:10px;" onclick="toggleManualSiteFields()" id="btn-toggle-manual">手動填寫</button>
+                        <button type="button" class="btn btn-secondary btn-sm" style="min-height:28px; padding:2px 9px; font-size:10.5px;" onclick="toggleManualSiteFields()" id="btn-toggle-manual">手動填寫</button>
                     </div>
 
                     <div class="form-grid-2">
                         <div class="input-group">
                             <label class="section-label" for="op-site-code">地盤代碼 / 客戶 地點</label>
-                            <input type="text" id="op-site-code" list="site-code-datalist" class="field-input compact" placeholder="如：BJZ 或 聯創 東涌" autocomplete="off" oninput="handleSiteCodeInput(this.value)">
+                            <input type="text" id="op-site-code" list="site-code-datalist" class="field-input" placeholder="如：BJZ 或 聯創 東涌" autocomplete="off" oninput="handleSiteCodeInput(this.value)">
                             <datalist id="site-code-datalist"></datalist>
                         </div>
                         <div class="input-group">
                             <label class="section-label" for="op-vehicle-plate">交貨車牌</label>
-                            <input type="text" id="op-vehicle-plate" class="field-input compact" placeholder="例如：XV8631" autocomplete="off" oninput="this.value=this.value.toUpperCase(); updateJobInfo()">
+                            <input type="text" id="op-vehicle-plate" class="field-input" placeholder="例如：XV8631" autocomplete="off" oninput="this.value=this.value.toUpperCase(); updateJobInfo()">
                         </div>
                     </div>
 
@@ -1123,7 +1160,7 @@
                     </div>
 
                     <!-- 手動填寫客戶、合約編號與地點（未建檔代碼或點擊手動填寫時顯示） -->
-                    <div id="manual-site-fields" class="hidden" style="display:flex; flex-direction:column; gap:6px;">
+                    <div id="manual-site-fields" class="hidden" style="display:flex; flex-direction:column; gap:8px;">
                         <div class="form-grid-2">
                             <div class="input-group">
                                 <label class="section-label" for="op-client-name">客戶名稱</label>
@@ -1139,6 +1176,28 @@
                             <input type="text" id="op-site-name" class="field-input compact" placeholder="輸入地盤地點" oninput="updateJobInfo()">
                         </div>
                     </div>
+
+                    <button type="button" class="btn btn-primary" style="margin-top: 6px;" onclick="switchTab('operation')">
+                        前往入油作業
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12"/>
+                            <polyline points="12 5 19 12 12 19"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <p class="hint-text" style="padding: 0 4px;">小貼士：輸入中國建築地盤代碼（如 BJZ、FFG）會自動帶出客戶、合約及地點；其他客戶可直接打「客戶 地點」或按右上角「手動填寫」。</p>
+            </section>
+
+            <!-- ==================== 分頁 2：入油作業（精簡單屏免滾動） ==================== -->
+            <section id="view-operation" class="tab-view hidden scroll-area">
+                <!-- 頂部目前地盤精簡列（點擊可跳回地盤資料修改） -->
+                <div id="op-active-site-bar" class="op-site-bar empty" onclick="switchTab('site')">
+                    <div class="op-site-bar-info">
+                        <span class="op-site-bar-main" id="op-site-bar-main">尚未設定地盤資料</span>
+                        <span class="op-site-bar-sub" id="op-site-bar-sub">點擊前往「地盤資料」輸入代碼與車牌</span>
+                    </div>
+                    <span class="badge badge-neutral" id="op-site-bar-action">設定</span>
                 </div>
 
                 <!-- 登記卡片 -->
@@ -1196,12 +1255,13 @@
                         </button>
                     </div>
 
-                    <button type="button" class="btn btn-danger" style="margin-top: 8px;" onclick="confirmFinishDelivery()">
+                    <button type="button" class="btn btn-accent" style="margin-top: 8px;" onclick="goToPrintFromOperation()">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
-                            <line x1="4" y1="22" x2="4" y2="15"/>
+                            <polyline points="6 9 6 2 18 2 18 9"/>
+                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                            <rect x="6" y="14" width="12" height="8"/>
                         </svg>
-                        完成入油 (換下一個客戶)
+                        完成入油 · 打印小票
                     </button>
                 </div>
 
@@ -1266,70 +1326,101 @@
 
                         <div class="control-group">
                             <button type="button" class="pager-btn" onclick="prevPagePreview()" aria-label="上一頁">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
                             </button>
-                            <span id="page-indicator" style="font-size:12px; font-weight:800; color:var(--emerald); min-width:34px; text-align:center;">0/0</span>
+                            <span id="page-indicator" style="font-size:11px; font-weight:800; color:#e4e4e7; min-width:34px; text-align:center;">0/0</span>
                             <button type="button" class="pager-btn" onclick="nextPagePreview()" aria-label="下一頁">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                             </button>
                         </div>
                     </div>
 
-                    <!-- 標籤預覽區 -->
+                    <!-- 標籤實體比例預覽區 -->
                     <div class="preview-stage">
-                        <div id="print-source-badge" class="badge badge-neutral hidden"></div>
+                        <span id="print-source-badge" class="badge badge-emerald hidden"></span>
                         <div id="receipt-preview" class="label-preview-card"></div>
-                        <span id="print-page-type-hint" style="font-size:10px; color:var(--text-secondary); font-weight:600;"></span>
+                        <span id="print-page-type-hint" style="font-size:10.5px; font-weight:700; color:var(--text-secondary);"></span>
                     </div>
 
-                    <!-- 列印與匯出按鈕 -->
+                    <!-- 列印、連線與完成按鈕 -->
                     <div style="display:flex; flex-direction:column; gap:8px;">
-                        <button type="button" id="btn-print-ble" class="btn btn-primary" onclick="printReceipt()">
+                        <!-- 藍牙已連線狀態條（連線後顯示） -->
+                        <div id="print-ble-status-bar" class="print-ble-bar hidden">
+                            <span id="print-ble-status-text" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">已連接精臣打印機</span>
+                            <button type="button" class="btn btn-secondary btn-sm" style="min-height:24px; padding:2px 8px; font-size:10px;" onclick="connectPrinter()">重連</button>
+                        </div>
+
+                        <!-- 未連線時顯示：連接打印機 -->
+                        <button type="button" id="btn-connect-ble" class="btn btn-accent" onclick="connectPrinter()">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/>
+                            </svg>
+                            <span id="btn-connect-text">連接打印機 (精臣 B3S)</span>
+                        </button>
+
+                        <!-- 連線成功後自動彈出：立即列印 -->
+                        <button type="button" id="btn-print-ble" class="btn btn-primary hidden" onclick="printReceipt()">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="6 9 6 2 18 2 18 9"/>
                                 <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
                                 <rect x="6" y="14" width="12" height="8"/>
                             </svg>
-                            <span id="btn-print-text">藍牙直接列印 (精臣 B3S)</span>
+                            <span id="btn-print-text">立即列印</span>
                         </button>
-                        <button type="button" class="btn btn-secondary" onclick="downloadReceiptPng()">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                                <polyline points="7 10 12 15 17 10"/>
-                                <line x1="12" y1="15" x2="12" y2="3"/>
-                            </svg>
-                            <span>下載本頁標籤圖片 (PNG)</span>
-                        </button>
+
+                        <div class="action-row" style="margin-top:0;">
+                            <button type="button" class="btn btn-secondary" onclick="downloadReceiptPng()">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="7 10 12 15 17 10"/>
+                                    <line x1="12" y1="15" x2="12" y2="3"/>
+                                </svg>
+                                <span>下載 PNG</span>
+                            </button>
+                            <button type="button" id="btn-finish-delivery" class="btn btn-danger" onclick="confirmFinishDelivery()">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M20 6L9 17l-5-5"/>
+                                </svg>
+                                <span>本次入油完成</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </section>
         </main>
 
-        <!-- 底部導覽列（4 分頁） -->
+        <!-- 底部導覽列（5 分頁） -->
         <nav class="bottom-nav">
-            <button type="button" id="nav-operation" class="nav-btn active" onclick="switchTab('operation')">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button type="button" id="nav-site" class="nav-btn active" onclick="switchTab('site')">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                    <circle cx="12" cy="10" r="3"/>
+                </svg>
+                <span>地盤資料</span>
+            </button>
+            <button type="button" id="nav-operation" class="nav-btn" onclick="switchTab('operation')">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M3 22h12"/><path d="M4 9h10"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/>
                     <path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/>
                 </svg>
                 <span>入油作業</span>
             </button>
             <button type="button" id="nav-records" class="nav-btn" onclick="switchTab('records')">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
                     <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
                 </svg>
                 <span>記錄清單</span>
             </button>
             <button type="button" id="nav-history" class="nav-btn" onclick="switchTab('history')">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"/>
                     <polyline points="12 6 12 12 16 14"/>
                 </svg>
                 <span>歷史記錄</span>
             </button>
             <button type="button" id="nav-print" class="nav-btn" onclick="switchTab('print')">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="6 9 6 2 18 2 18 9"/>
                     <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
                     <rect x="6" y="14" width="12" height="8"/>
@@ -1892,12 +1983,8 @@
                     }
                 } catch (_) {}
 
-                const upper = String(deviceName || '').toUpperCase();
-                if (upper.includes('B3S_P') || upper.includes('B3S-P') || upper.includes('B1')) {
-                    protocolMode = 'B1';
-                } else {
-                    protocolMode = 'B1';
-                }
+                // 預設採用新版 B1 協議
+                protocolMode = 'B1';
             }
 
             async function connect(onDisconnect) {
@@ -2199,7 +2286,7 @@
          * 3. 應用程式狀態、地盤配對與介面互動
          * ========================================================================= */
         let appState = DieselStore.load();
-        let currentTab = 'operation';
+        let currentTab = 'site';
         let currentPreviewPage = 0;
         let selectedOrderId = null; // null = 列印目前作業中批次；有值 = 重印指定歷史訂單
         let isManualSiteVisible = false;
@@ -2282,7 +2369,37 @@
             appState.jobInfo.product = productLabel;
             DieselStore.save(appState);
             syncProductButtonsUI();
+            renderOpSiteBar();
             if (currentTab === 'print') updateReceiptPreview();
+        }
+
+        function renderOpSiteBar() {
+            const bar = document.getElementById('op-active-site-bar');
+            const mainEl = document.getElementById('op-site-bar-main');
+            const subEl = document.getElementById('op-site-bar-sub');
+            const actionEl = document.getElementById('op-site-bar-action');
+            if (!bar || !mainEl || !subEl || !actionEl) return;
+
+            const j = appState.jobInfo;
+            const hasSite = Boolean((j.clientName || '').trim() || (j.siteName || '').trim() || (j.siteCode || '').trim());
+            const prodText = formatProductDisplay(j.product, j.clientName);
+
+            if (!hasSite) {
+                bar.classList.add('empty');
+                mainEl.textContent = '尚未設定地盤資料';
+                subEl.textContent = `點擊設定地盤與車牌 · ${prodText}`;
+                actionEl.className = 'badge badge-amber';
+                actionEl.textContent = '去填寫';
+            } else {
+                bar.classList.remove('empty');
+                const clientPart = (j.clientName || '').trim();
+                const locPart = formatLocationText(j);
+                mainEl.textContent = clientPart ? `${clientPart} · ${locPart}` : locPart;
+                const platePart = (j.vehiclePlate || '').trim() || '未填車牌';
+                subEl.textContent = `${prodText} ｜ 車牌：${platePart}`;
+                actionEl.className = 'badge badge-emerald';
+                actionEl.textContent = '修改';
+            }
         }
 
         function updateSiteMatchBanner() {
@@ -2314,6 +2431,7 @@
                 }
             }
             syncProductButtonsUI();
+            renderOpSiteBar();
         }
 
         function handleSiteCodeInput(rawValue) {
@@ -2397,6 +2515,7 @@
             appState.jobInfo.siteName = (document.getElementById('op-site-name').value || '').trim();
             DieselStore.save(appState);
             syncProductButtonsUI();
+            renderOpSiteBar();
             if (currentTab === 'print') updateReceiptPreview();
         }
 
@@ -2456,10 +2575,28 @@
             renderAll();
         }
 
+        function goToPrintFromOperation() {
+            dismissKeyboard();
+            if (!appState.current.length) {
+                showModal('尚未登記機械', '請先登記最少一部入油機械，再前往打印小票。');
+                return;
+            }
+            selectedOrderId = null;
+            currentPreviewPage = 0;
+            switchTab('print');
+        }
+
         function confirmFinishDelivery() {
             dismissKeyboard();
             if (!appState.current.length) {
-                showModal('無法完成', '請先登記最少一部入油機械，再完成本次交貨。');
+                // 若正在重印歷史訂單，點擊後直接清空預覽狀態並返回地盤資料頁準備新客戶
+                if (selectedOrderId) {
+                    selectedOrderId = null;
+                    currentPreviewPage = 0;
+                    switchTab('site');
+                    return;
+                }
+                showModal('提示', '目前沒有進行中的入油記錄，可以直接前往「地盤資料」開始下一個客戶。');
                 return;
             }
             const totalL = DieselStore.formatLiters(DieselStore.calcTotalLiters(appState.current));
@@ -2467,20 +2604,21 @@
             const siteLabel = appState.jobInfo.siteName || appState.jobInfo.siteCode || '未填地點';
 
             showConfirmModal(
-                '確認完成本次入油？',
-                `客戶：${clientLabel}\n地點：${siteLabel}\n共 ${appState.current.length} 部機械 · 總計 ${totalL} L\n\n完成後會封存至「歷史記錄」並切換到「打印小票」。`,
+                '確認本次入油完成？',
+                `客戶：${clientLabel}\n地點：${siteLabel}\n共 ${appState.current.length} 部機械 · 總計 ${totalL} L\n\n確認後會將記錄封存至「歷史記錄」，並清空目前資料以準備交下一個客戶。`,
                 () => {
                     try {
                         appState = DieselStore.finishDelivery(appState);
                         DieselStore.save(appState);
-                        selectedOrderId = appState.orders[0] ? appState.orders[0].orderId : null;
+                        selectedOrderId = null;
                         currentPreviewPage = 0;
                         isManualSiteVisible = false;
                         document.getElementById('op-machine-id').value = '';
                         document.getElementById('op-amount').value = '';
                         syncJobInfoInputs();
                         renderAll();
-                        switchTab('print');
+                        switchTab('site');
+                        showModal('已完成交貨', '本次入油記錄已封存至「歷史記錄」，可以開始輸入下一個客戶的地盤資料！');
                     } catch (err) {
                         showModal('封存失敗', err.message);
                     }
@@ -2524,7 +2662,7 @@
         function switchTab(tab) {
             dismissKeyboard();
             currentTab = tab;
-            const views = ['operation', 'records', 'history', 'print'];
+            const views = ['site', 'operation', 'records', 'history', 'print'];
             views.forEach(v => {
                 const section = document.getElementById(`view-${v}`);
                 const nav = document.getElementById(`nav-${v}`);
@@ -2540,6 +2678,8 @@
                 updateReceiptPreview();
             } else if (tab === 'records' || tab === 'history') {
                 renderRecordsAndHistory();
+            } else if (tab === 'operation') {
+                renderOpSiteBar();
             }
         }
 
@@ -2634,6 +2774,7 @@
         }
 
         function renderAll() {
+            renderOpSiteBar();
             renderOperationSummary();
             renderRecordsAndHistory();
             if (currentTab === 'print') updateReceiptPreview();
@@ -3194,34 +3335,60 @@
         /* =========================================================================
          * 5. 藍牙連線、多頁高速列印與 4 倍高清 PNG 下載
          * ========================================================================= */
-        function updateBluetoothStatusUI(text, connected) {
-            const btn = document.getElementById('bt-connect-btn');
-            const label = document.getElementById('printer-status');
-            if (label) label.textContent = text;
-            if (btn) btn.classList.toggle('connected', Boolean(connected));
+        let connectedPrinterName = '';
+
+        function updateBluetoothStatusUI(text, connected, deviceName = '') {
+            if (deviceName) connectedPrinterName = deviceName;
+            const connectBtn = document.getElementById('btn-connect-ble');
+            const connectText = document.getElementById('btn-connect-text');
+            const printBtn = document.getElementById('btn-print-ble');
+            const statusBar = document.getElementById('print-ble-status-bar');
+            const statusText = document.getElementById('print-ble-status-text');
+
+            if (connected) {
+                if (connectBtn) connectBtn.classList.add('hidden');
+                if (printBtn) printBtn.classList.remove('hidden');
+                if (statusBar) statusBar.classList.remove('hidden');
+                if (statusText) {
+                    const namePrefix = connectedPrinterName ? `${connectedPrinterName} · ` : '';
+                    statusText.textContent = `${namePrefix}${text}`;
+                }
+            } else {
+                if (connectBtn) connectBtn.classList.remove('hidden');
+                if (connectText) connectText.textContent = text === '搜尋中...' ? '搜尋藍牙打印機中...' : '連接打印機 (精臣 B3S)';
+                if (printBtn) printBtn.classList.add('hidden');
+                if (statusBar) statusBar.classList.add('hidden');
+            }
         }
 
         async function connectPrinter() {
             dismissKeyboard();
+            const connectBtn = document.getElementById('btn-connect-ble');
+            if (connectBtn) connectBtn.disabled = true;
             updateBluetoothStatusUI('搜尋中...', false);
             try {
                 const info = await NiimbotB3SDriver.connect(() => {
                     updateBluetoothStatusUI('已斷線', false);
                 });
-                updateBluetoothStatusUI('已連線', true);
                 const proto = NiimbotB3SDriver.getProtocolInfo();
+                updateBluetoothStatusUI(proto.label, true, info.name);
                 const idHint = proto.modelId ? `（Model ID: ${proto.modelId}）` : '';
-                showModal('藍牙連接成功', `已連接：${info.name}\n自動識別協議：${proto.label}${idHint}\n\n可直接點擊「藍牙直接列印」。`);
+                showConnectedPrintModal(
+                    '藍牙連接成功',
+                    `已連接：${info.name}\n自動識別協議：${proto.label}${idHint}\n\n現在可以直接按下「立即列印」。`
+                );
             } catch (err) {
                 updateBluetoothStatusUI('連接打印機', false);
                 if (err && err.message === 'NO_WEB_BLUETOOTH') {
                     showModal(
                         'iPhone / 瀏覽器提示',
-                        '目前瀏覽器未開放網頁藍牙功能。\n\n• Android 用戶：請透過 https:// 網址並使用 Google Chrome 開啟。\n• iPhone 用戶：請於 App Store 免費下載「Bluefy」瀏覽器打開此網址。\n• 或者點擊「下載本頁標籤圖片 (PNG)」存圖後用精臣原廠 App 列印。'
+                        '目前瀏覽器未開放網頁藍牙功能。\n\n• Android 用戶：請透過 https:// 網址並使用 Google Chrome 開啟。\n• iPhone 用戶：請於 App Store 免費下載「Bluefy」瀏覽器打開此網址。\n• 或者點擊「下載 PNG」存圖後用精臣原廠 App 列印。'
                     );
                 } else if (err && err.name !== 'NotFoundError') {
                     showModal('連接失敗', `${err.message || '無法連接藍牙打印機'}\n\n請確認打印機已開機、且沒有連接到精臣原廠 App。`);
                 }
+            } finally {
+                if (connectBtn) connectBtn.disabled = false;
             }
         }
 
@@ -3234,7 +3401,8 @@
                 return;
             }
             if (!NiimbotB3SDriver.isConnected()) {
-                showModal('尚未連接打印機', '請先點擊右上角「連接打印機」連接精臣 B3S。');
+                updateBluetoothStatusUI('連接打印機', false);
+                showModal('尚未連接打印機', '請先點擊「連接打印機 (精臣 B3S)」進行藍牙連線。');
                 return;
             }
             if (isPrinting) return;
@@ -3266,7 +3434,7 @@
                             copies,
                             meta: {
                                 btnLabel: `列印中：第 ${p + 1}/${totalPages} 頁 (連印 ${copies} 份)...`,
-                                pillLabel: `頁 ${p + 1}/${totalPages}`
+                                pillLabel: `列印中 頁 ${p + 1}/${totalPages}`
                             }
                         });
                     }
@@ -3279,7 +3447,7 @@
                                 copies: 1,
                                 meta: {
                                     btnLabel: `列印中：第 ${c + 1}/${copies} 份 · 第 ${p + 1}/${totalPages} 頁 (${pageTag})...`,
-                                    pillLabel: `第${c + 1}份 ${p + 1}/${totalPages}`
+                                    pillLabel: `第 ${c + 1} 份 · 頁 ${p + 1}/${totalPages}`
                                 }
                             });
                         }
@@ -3295,18 +3463,20 @@
                     }
                 });
 
-                updateBluetoothStatusUI('已連線', true);
+                const proto = NiimbotB3SDriver.getProtocolInfo();
+                updateBluetoothStatusUI(proto.label, true);
                 const modeText = printOrder === 'grouped' ? '同頁連印' : '順頁分套';
-                showModal('列印完成', `已以「${modeText}」完成列印 ${copies} 份（每份 ${totalPages} 頁，共 ${totalPages * copies} 張標籤）！`);
+                showModal('列印完成', `已以「${modeText}」完成列印 ${copies} 份（每份 ${totalPages} 頁，共 ${totalPages * copies} 張標籤）！\n\n確認無誤後可按「本次入油完成」清資料交下一個客戶。`);
             } catch (err) {
                 console.error('Print error:', err);
                 const connected = NiimbotB3SDriver.isConnected();
-                updateBluetoothStatusUI(connected ? '已連線' : '已斷線', connected);
+                const proto = NiimbotB3SDriver.getProtocolInfo();
+                updateBluetoothStatusUI(connected ? proto.label : '已斷線', connected);
                 showModal('列印中斷', `${err && err.message ? err.message : '列印中途發生通訊錯誤。'}\n\n請檢查打印機紙張、機蓋及藍牙連線後再試。`);
             } finally {
                 isPrinting = false;
                 btn.disabled = false;
-                btnText.textContent = '藍牙直接列印 (精臣 B3S)';
+                btnText.textContent = '立即列印';
             }
         }
 
@@ -3615,6 +3785,28 @@
             document.getElementById('modal-dialog').classList.remove('hidden');
         }
 
+        function showConnectedPrintModal(title, message) {
+            const box = document.getElementById('modal-content');
+            box.innerHTML = `
+                <div class="modal-icon">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                </div>
+                <h3 class="modal-title">${escapeHtml(title)}</h3>
+                <p class="modal-msg">${escapeHtml(message)}</p>
+                <div class="action-row" style="margin-top:4px;">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">先看預覽</button>
+                    <button type="button" class="btn btn-primary" id="modal-print-now-btn">立即列印</button>
+                </div>
+            `;
+            document.getElementById('modal-print-now-btn').onclick = () => {
+                closeModal();
+                printReceipt();
+            };
+            document.getElementById('modal-dialog').classList.remove('hidden');
+        }
+
         /* =========================================================================
          * 8. 初始化與事件綁定
          * ========================================================================= */
@@ -3623,6 +3815,8 @@
             syncJobInfoInputs();
             renderAll();
             updateNetworkBadge();
+            // 若已有進行中入油記錄則直接打開「入油作業」，否則先停留於「地盤資料」
+            switchTab(appState.current.length > 0 ? 'operation' : 'site');
 
             // 中文輸入法組字保護（防止打「聯創 東涌」時誤觸發截字）
             const siteInput = document.getElementById('op-site-code');
