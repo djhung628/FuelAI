@@ -524,6 +524,17 @@
             <!-- 第 5 版：打印小票 -->
             <section id="tab-print" class="hidden space-y-3">
                 <div class="card space-y-3">
+                    <!-- 歷史記錄補印提示列 -->
+                    <div id="reprint-banner" class="hidden rounded-xl bg-amber-500/15 border border-amber-500/40 px-3 py-2 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-amber-300 truncate">📜 歷史記錄補印模式</p>
+                            <p id="reprint-banner-sub" class="text-[11px] text-amber-100/90 truncate"></p>
+                        </div>
+                        <button type="button" onclick="exitReprintMode(false)" class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200">
+                            返回目前單
+                        </button>
+                    </div>
+
                     <!-- 尺寸與份數 -->
                     <div class="grid grid-cols-2 gap-2">
                         <div>
@@ -579,7 +590,8 @@
 
                     <div class="grid grid-cols-2 gap-2">
                         <button type="button" onclick="downloadCurrentPagePNG()" class="btn-secondary text-xs">下載高清 PNG</button>
-                        <button type="button" onclick="completeCurrentDelivery()" class="btn-danger text-xs">✅ 本次入油完成</button>
+                        <button type="button" id="btn-complete-delivery" onclick="completeCurrentDelivery()" class="btn-danger text-xs">✅ 本次入油完成</button>
+                        <button type="button" id="btn-exit-reprint" onclick="exitReprintMode(true)" class="hidden btn-secondary text-xs text-amber-300 border-amber-500/40">← 返回歷史記錄</button>
                     </div>
                 </div>
             </section>
@@ -1013,7 +1025,41 @@
         // ============================================================
         // 4. UI 與導覽控制
         // ============================================================
-        function switchTab(tabName) {
+        let activeReprintIndex = null;
+
+        function getActivePrintData() {
+            if (activeReprintIndex !== null && appState.history[activeReprintIndex]) {
+                const h = appState.history[activeReprintIndex];
+                const recs = Array.isArray(h.records) ? h.records : [];
+                return {
+                    isHistory: true,
+                    date: h.date || formatDateDDMMYYYY(new Date()),
+                    client: h.client || '',
+                    contract: h.contract || '',
+                    location: h.location || '',
+                    truckPlate: h.truckPlate || '',
+                    productText: h.product || formatProductDisplay(h.productKey || 'red', h.client),
+                    records: recs,
+                    totalLiters: h.totalLiters != null ? h.totalLiters : getTotalLiters(recs)
+                };
+            }
+            return {
+                isHistory: false,
+                date: formatDateDDMMYYYY(new Date()),
+                client: appState.client || '',
+                contract: appState.contract || '',
+                location: appState.location || '',
+                truckPlate: appState.truckPlate || '',
+                productText: formatProductDisplay(appState.productKey, appState.client),
+                records: appState.records,
+                totalLiters: getTotalLiters(appState.records)
+            };
+        }
+
+        function switchTab(tabName, options = {}) {
+            if (tabName !== 'print' || !options.keepReprint) {
+                activeReprintIndex = null;
+            }
             ['site', 'fuel', 'list', 'history', 'print'].forEach(t => {
                 document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
                 const btn = document.querySelector(`.nav-item[data-tab="${t}"]`);
@@ -1149,8 +1195,25 @@
             }
 
             const count = appState.records.length;
+            const meterLabel = document.getElementById('meter-label');
+            const meterInput = document.getElementById('meter-input');
+            const meterHint = document.getElementById('meter-hint');
+
             document.getElementById('current-machine-badge').textContent = `第 ${count + 1} 部機械`;
-            document.getElementById('meter-label').textContent = count === 0 ? '實際入油量 (L)' : '油錶累計總數 (L)';
+
+            if (count === 0) {
+                meterLabel.innerHTML = '實際入油量 (L)';
+                meterInput.placeholder = '0';
+                meterHint.className = 'text-[10.5px] text-gray-400 leading-snug';
+                meterHint.textContent = '首部機輸入實際入油量；第 2 部起輸入油錶累計總數。';
+            } else {
+                const lastRec = appState.records[count - 1];
+                meterLabel.innerHTML = `累計總數 <span class="text-emerald-400 font-bold">(上部: ${lastRec.meterReading}L)</span>`;
+                meterInput.placeholder = `> ${lastRec.meterReading}`;
+                meterHint.className = 'text-[10.5px] text-emerald-300 font-medium leading-snug';
+                meterHint.textContent = `上一部（${lastRec.id}）累計讀數為 ${lastRec.meterReading} L，輸入新總數後會自動扣減。`;
+            }
+
             document.getElementById('progress-count').textContent = `${count} 部`;
             document.getElementById('progress-liters').textContent = `總計 ${getTotalLiters()} L`;
         }
@@ -1255,15 +1318,61 @@
                 return;
             }
             container.innerHTML = appState.history.map((h, i) => `
-                <div class="rounded-xl bg-[#222624] border border-[#343b37] p-3 space-y-1">
-                    <div class="flex items-center justify-between">
-                        <span class="text-sm font-bold text-emerald-300">${h.client || '未填客戶'}</span>
-                        <span class="text-[11px] text-gray-400">${h.date}</span>
+                <div class="rounded-xl bg-[#222624] border border-[#343b37] p-3 space-y-2">
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-bold text-emerald-300">${h.client || '未填客戶'}</span>
+                            <span class="text-[11px] text-gray-400">${h.date}</span>
+                        </div>
+                        <p class="text-xs text-gray-200">${h.location || '—'}</p>
+                        <p class="text-[11px] text-gray-400">${h.product} · ${h.truckPlate || '—'} · ${(h.records || []).length} 部 · ${h.totalLiters} L</p>
                     </div>
-                    <p class="text-xs text-gray-200">${h.location || '—'}</p>
-                    <p class="text-[11px] text-gray-400">${h.product} · ${h.truckPlate || '—'} · ${h.records.length} 部 · ${h.totalLiters} L</p>
+                    <div class="flex items-center gap-2 pt-1 border-t border-[#2e3430]">
+                        <button type="button" onclick="reprintHistoryItem(${i})" class="flex-1 btn-accent !py-1.5 text-xs flex items-center justify-center gap-1">
+                            🖨️ 預覽 / 補印小票
+                        </button>
+                        <button type="button" onclick="deleteHistoryItem(${i})" class="btn-secondary !py-1.5 !px-3 text-xs text-red-400">
+                            刪除
+                        </button>
+                    </div>
                 </div>
             `).join('');
+        }
+
+        function reprintHistoryItem(idx) {
+            if (!appState.history[idx]) return;
+            activeReprintIndex = idx;
+            appState.previewPage = 1;
+            switchTab('print', { keepReprint: true });
+        }
+
+        function exitReprintMode(goBackToHistory = false) {
+            activeReprintIndex = null;
+            appState.previewPage = 1;
+            if (goBackToHistory) {
+                switchTab('history');
+            } else {
+                updateReceiptPreview();
+            }
+        }
+
+        function deleteHistoryItem(idx) {
+            if (!appState.history[idx]) return;
+            const target = appState.history[idx];
+            showModal('刪除記錄', `確定要刪除「${target.client || '未填客戶'} - ${target.location || '—'}」呢筆歷史記錄嗎？`, [
+                { text: '取消', className: 'btn-secondary' },
+                {
+                    text: '確認刪除',
+                    className: 'btn-danger',
+                    onClick: () => {
+                        appState.history.splice(idx, 1);
+                        if (activeReprintIndex === idx) activeReprintIndex = null;
+                        else if (activeReprintIndex !== null && activeReprintIndex > idx) activeReprintIndex--;
+                        saveState();
+                        renderHistoryList();
+                    }
+                }
+            ]);
         }
 
         function clearAllHistory() {
@@ -1357,6 +1466,7 @@
         }
 
         function renderSummaryPageToCanvas(scale = 1) {
+            const data = getActivePrintData();
             const { width, height } = getCanvasDimensions(scale);
             const canvas = document.createElement('canvas');
             canvas.width = width;
@@ -1372,19 +1482,19 @@
             ctx.textBaseline = 'top';
 
             const padX = 14;
-            const totalPages = getTotalPages();
+            const totalPages = getTotalPages(data.records.length);
             const labelW = 92;
             const colonX = padX + labelW;
             const valX = colonX + 18;
             const valMaxW = W - valX - padX;
 
             const rows = [
-                { k: '客戶', v: appState.client || '—' },
-                ...(appState.contract ? [{ k: '合約編號', v: appState.contract }] : []),
-                { k: '地點', v: appState.location || '—', wrap: true },
-                { k: '產品', v: formatProductDisplay(appState.productKey, appState.client) },
-                { k: '交貨車牌', v: appState.truckPlate || '—' },
-                { k: '交貨日期', v: formatDateDDMMYYYY(new Date()) }
+                { k: '客戶', v: data.client || '—' },
+                ...(data.contract ? [{ k: '合約編號', v: data.contract }] : []),
+                { k: '地點', v: data.location || '—', wrap: true },
+                { k: '產品', v: data.productText },
+                { k: '交貨車牌', v: data.truckPlate || '—' },
+                { k: '交貨日期', v: data.date }
             ];
 
             let y = 12;
@@ -1421,10 +1531,10 @@
             const sumValX = sumColonX + 18;
 
             drawJustifiedLabel(ctx, '本次入油數量', padX, lineY + 11, sumLabelW);
-            ctx.fillText(`：${getTotalLiters()} 公升`, sumColonX, lineY + 11);
+            ctx.fillText(`：${data.totalLiters} 公升`, sumColonX, lineY + 11);
 
             drawJustifiedLabel(ctx, '入油機械數量', padX, lineY + 38, sumLabelW);
-            ctx.fillText(`：${appState.records.length} 部`, sumColonX, lineY + 38);
+            ctx.fillText(`：${data.records.length} 部`, sumColonX, lineY + 38);
 
             // 頁碼
             ctx.font = '600 15px "Noto Sans TC", "Inter", sans-serif';
@@ -1435,6 +1545,7 @@
         }
 
         function renderDetailPageToCanvas(pageNum, scale = 1) {
+            const data = getActivePrintData();
             const { width, height } = getCanvasDimensions(scale);
             const canvas = document.createElement('canvas');
             canvas.width = width;
@@ -1449,9 +1560,9 @@
             ctx.fillStyle = '#000000';
             ctx.textBaseline = 'top';
 
-            const totalPages = getTotalPages();
+            const totalPages = getTotalPages(data.records.length);
             const startIdx = (pageNum - 2) * 14;
-            const chunk = appState.records.slice(startIdx, startIdx + 14);
+            const chunk = data.records.slice(startIdx, startIdx + 14);
             const isDouble = chunk.length > 7;
             const padX = isDouble ? 10 : 14;
 
@@ -1505,37 +1616,52 @@
         }
 
         function updateReceiptPreview() {
+            const data = getActivePrintData();
             const card = document.getElementById('receipt-preview-card');
-            const totalPages = getTotalPages();
+            const totalPages = getTotalPages(data.records.length);
             if (appState.previewPage > totalPages) appState.previewPage = totalPages;
             if (appState.previewPage < 1) appState.previewPage = 1;
+
+            // 歷史補印提示橫幅與底部按鈕切換
+            const reprintBanner = document.getElementById('reprint-banner');
+            const completeBtn = document.getElementById('btn-complete-delivery');
+            const exitReprintBtn = document.getElementById('btn-exit-reprint');
+            if (data.isHistory) {
+                reprintBanner.classList.remove('hidden');
+                document.getElementById('reprint-banner-sub').textContent = `${data.date} · ${data.client || '未填客戶'} · ${data.location || '—'}`;
+                completeBtn.classList.add('hidden');
+                exitReprintBtn.classList.remove('hidden');
+            } else {
+                reprintBanner.classList.add('hidden');
+                completeBtn.classList.remove('hidden');
+                exitReprintBtn.classList.add('hidden');
+            }
 
             const ratioMap = { '60x38': '60 / 38', '60x40': '60 / 40', '55x40': '55 / 40' };
             card.style.aspectRatio = ratioMap[appState.labelSize] || '60 / 38';
             document.getElementById('preview-page-indicator').textContent = `第 ${appState.previewPage} 頁 / 共 ${totalPages} 頁`;
 
             if (appState.previewPage === 1) {
-                const prodText = formatProductDisplay(appState.productKey, appState.client);
                 card.innerHTML = `
                     <div class="space-y-0.5">
-                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>客</span><span>戶</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${appState.client || '—'}</span></div>
-                        ${appState.contract ? `<div class="receipt-kv-row"><span class="receipt-kv-label"><span>合</span><span>約</span><span>編</span><span>號</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${appState.contract}</span></div>` : ''}
-                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>地</span><span>點</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${appState.location || '—'}</span></div>
-                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>產</span><span>品</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${prodText}</span></div>
-                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>交</span><span>貨</span><span>車</span><span>牌</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${appState.truckPlate || '—'}</span></div>
-                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>交</span><span>貨</span><span>日</span><span>期</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${formatDateDDMMYYYY(new Date())}</span></div>
+                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>客</span><span>戶</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${data.client || '—'}</span></div>
+                        ${data.contract ? `<div class="receipt-kv-row"><span class="receipt-kv-label"><span>合</span><span>約</span><span>編</span><span>號</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${data.contract}</span></div>` : ''}
+                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>地</span><span>點</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${data.location || '—'}</span></div>
+                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>產</span><span>品</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${data.productText}</span></div>
+                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>交</span><span>貨</span><span>車</span><span>牌</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${data.truckPlate || '—'}</span></div>
+                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>交</span><span>貨</span><span>日</span><span>期</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${data.date}</span></div>
                     </div>
                     <div class="border-t-2 border-neutral-900 pt-1.5 flex items-end justify-between">
                         <div>
-                            <div class="receipt-summary-row"><span class="receipt-summary-label">本次入油數量</span><span>：${getTotalLiters()} 公升</span></div>
-                            <div class="receipt-summary-row"><span class="receipt-summary-label">入油機械數量</span><span>：${appState.records.length} 部</span></div>
+                            <div class="receipt-summary-row"><span class="receipt-summary-label">本次入油數量</span><span>：${data.totalLiters} 公升</span></div>
+                            <div class="receipt-summary-row"><span class="receipt-summary-label">入油機械數量</span><span>：${data.records.length} 部</span></div>
                         </div>
                         <span class="text-[10.5px] font-semibold text-neutral-900">第 1 頁 / 共 ${totalPages} 頁</span>
                     </div>
                 `;
             } else {
                 const startIdx = (appState.previewPage - 2) * 14;
-                const chunk = appState.records.slice(startIdx, startIdx + 14);
+                const chunk = data.records.slice(startIdx, startIdx + 14);
                 const isDouble = chunk.length > 7;
                 const renderListHTML = (items, offset) => `
                     <div class="min-w-0">
@@ -1572,7 +1698,8 @@
         }
 
         function nextPagePreview() {
-            if (appState.previewPage < getTotalPages()) {
+            const totalPages = getTotalPages(getActivePrintData().records.length);
+            if (appState.previewPage < totalPages) {
                 appState.previewPage++;
                 updateReceiptPreview();
             }
@@ -1631,7 +1758,8 @@
                 return;
             }
             const printBtn = document.getElementById('btn-print-now');
-            const totalPages = getTotalPages();
+            const data = getActivePrintData();
+            const totalPages = getTotalPages(data.records.length);
             const canvases = [];
             for (let p = 1; p <= totalPages; p++) {
                 canvases.push(p === 1 ? renderSummaryPageToCanvas(1) : renderDetailPageToCanvas(p, 1));
@@ -1660,9 +1788,10 @@
 
         function downloadCurrentPagePNG() {
             const p = appState.previewPage;
+            const data = getActivePrintData();
             const canvas = p === 1 ? renderSummaryPageToCanvas(4) : renderDetailPageToCanvas(p, 4);
             const link = document.createElement('a');
-            link.download = `FuelAI_${appState.client || 'label'}_P${p}.png`;
+            link.download = `FuelAI_${data.client || 'label'}_P${p}.png`;
             link.href = canvas.toDataURL('image/png');
             link.click();
         }
