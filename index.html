@@ -64,7 +64,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: max(10px, env(safe-area-inset-top)) 14px 10px;
+            padding: max(6px, env(safe-area-inset-top)) 12px 6px;
             background: rgba(15, 17, 16, 0.96);
             border-bottom: 1px solid var(--border-subtle);
             z-index: 20;
@@ -75,23 +75,23 @@
             overflow-y: auto;
             overflow-x: hidden;
             -webkit-overflow-scrolling: touch;
-            padding: 12px 12px 16px;
+            padding: 8px 10px 8px;
         }
 
         .card {
             background-color: var(--bg-card);
             border: 1px solid var(--border-subtle);
-            border-radius: 18px;
-            padding: 14px;
+            border-radius: 16px;
+            padding: 10px 12px;
             box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
         }
 
         .field-label {
             display: block;
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 600;
             color: var(--text-secondary);
-            margin-bottom: 6px;
+            margin-bottom: 4px;
         }
 
         /* 16px 防止 iPhone Safari / Bluefy 點擊時自動放大及推高視窗 */
@@ -99,8 +99,8 @@
             width: 100%;
             background-color: var(--bg-input);
             border: 1.5px solid #353c38;
-            border-radius: 12px;
-            padding: 10px 12px;
+            border-radius: 10px;
+            padding: 7px 10px;
             color: var(--text-primary);
             font-size: 16px;
             font-weight: 600;
@@ -117,8 +117,8 @@
             background: linear-gradient(135deg, #10b981, #059669);
             color: #ffffff;
             font-weight: 700;
-            border-radius: 12px;
-            padding: 12px 14px;
+            border-radius: 11px;
+            padding: 9px 12px;
             box-shadow: 0 4px 14px rgba(16, 185, 129, 0.28);
             transition: transform 0.1s ease, opacity 0.15s ease;
         }
@@ -127,8 +127,8 @@
             background: linear-gradient(135deg, #f59e0b, #d97706);
             color: #111827;
             font-weight: 700;
-            border-radius: 12px;
-            padding: 12px 14px;
+            border-radius: 11px;
+            padding: 9px 12px;
             box-shadow: 0 4px 14px rgba(245, 158, 11, 0.28);
             transition: transform 0.1s ease, opacity 0.15s ease;
         }
@@ -137,8 +137,8 @@
             background: linear-gradient(135deg, #ef4444, #dc2626);
             color: #ffffff;
             font-weight: 700;
-            border-radius: 12px;
-            padding: 12px 14px;
+            border-radius: 11px;
+            padding: 9px 12px;
             box-shadow: 0 4px 14px rgba(239, 68, 68, 0.26);
             transition: transform 0.1s ease, opacity 0.15s ease;
         }
@@ -148,8 +148,8 @@
             color: #e5e7eb;
             border: 1px solid #38403b;
             font-weight: 600;
-            border-radius: 12px;
-            padding: 10px 12px;
+            border-radius: 11px;
+            padding: 8px 10px;
             transition: background-color 0.15s ease, transform 0.1s ease;
         }
 
@@ -161,9 +161,9 @@
             background-color: #252a27;
             border: 1px solid #373f3a;
             color: #f3f4f6;
-            border-radius: 12px;
-            padding: 10px 6px;
-            font-size: 14px;
+            border-radius: 10px;
+            padding: 7px 4px;
+            font-size: 13.5px;
             font-weight: 600;
             text-align: center;
             transition: all 0.15s ease;
@@ -202,7 +202,7 @@
             grid-template-columns: repeat(5, 1fr);
             background: rgba(20, 23, 21, 0.98);
             border-top: 1px solid var(--border-subtle);
-            padding: 6px 4px max(8px, env(safe-area-inset-bottom));
+            padding: 4px 4px max(5px, env(safe-area-inset-bottom));
             z-index: 30;
         }
 
@@ -211,10 +211,10 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 3px;
-            padding: 6px 2px;
+            gap: 2px;
+            padding: 4px 2px;
             color: #8b949e;
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: 600;
             border-radius: 10px;
             transition: color 0.15s ease;
@@ -420,9 +420,9 @@
             </section>
 
             <!-- 第 2 版：入油作業 (精簡一屏免滾動) -->
-            <section id="tab-fuel" class="hidden space-y-2.5">
+            <section id="tab-fuel" class="hidden space-y-2">
                 <!-- 目前地盤提示條 -->
-                <button type="button" onclick="switchTab('site')" class="w-full text-left card !py-2.5 !px-3.5 flex items-center justify-between gap-2">
+                <button type="button" onclick="switchTab('site')" class="w-full text-left card !py-2 !px-3 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                         <p id="fuel-site-banner-title" class="text-xs font-bold text-emerald-400 truncate">尚未設定地盤</p>
                         <p id="fuel-site-banner-sub" class="text-[11px] text-gray-300 truncate">點擊此處返回填寫地盤、車牌與產品</p>
@@ -430,19 +430,19 @@
                     <span class="shrink-0 text-[11px] font-semibold px-2 py-1 rounded-lg bg-[#262b28] text-gray-200 border border-[#38403b]">修改</span>
                 </button>
 
-                <div class="card space-y-3">
+                <div class="card space-y-2">
                     <div class="flex items-center justify-between">
-                        <h2 class="text-[15px] font-bold text-white flex items-center gap-1.5">
+                        <h2 class="text-[14px] font-bold text-white flex items-center gap-1.5">
                             <span class="text-emerald-400">⛽</span> 入油作業登記
                         </h2>
-                        <span id="current-machine-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        <span id="current-machine-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                             第 1 部機械
                         </span>
                     </div>
 
                     <div>
                         <label class="field-label">快捷選擇機型</label>
-                        <div class="grid grid-cols-3 gap-2">
+                        <div class="grid grid-cols-3 gap-1.5">
                             <button type="button" onclick="pickMachineType('發電機')" class="quick-chip">發電機</button>
                             <button type="button" onclick="pickMachineType('雞頭')" class="quick-chip">雞頭</button>
                             <button type="button" onclick="pickMachineType('風機')" class="quick-chip">風機</button>
@@ -452,7 +452,7 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="field-label">機身編號</label>
                             <input id="machine-id-input" type="text" class="field-input" placeholder="如：發電機01" autocomplete="off">
@@ -466,28 +466,28 @@
                         </div>
                     </div>
 
-                    <p id="meter-hint" class="text-[11px] text-gray-400 leading-relaxed">
-                        首部機輸入實際入油量；第 2 部起輸入油錶累計總數，系統自動扣減並保留小數。
+                    <p id="meter-hint" class="text-[10.5px] text-gray-400 leading-snug">
+                        首部機輸入實際入油量；第 2 部起輸入油錶累計總數。
                     </p>
 
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-2 gap-2">
                         <button type="button" onclick="undoLastStep()" class="btn-secondary text-sm">↩ 上一步</button>
                         <button type="button" onclick="addNextMachine()" class="btn-primary text-sm">下一部機 →</button>
                     </div>
 
-                    <button type="button" onclick="finishFuelingGoPrint()" class="w-full btn-accent text-[15px] flex items-center justify-center gap-1.5">
+                    <button type="button" onclick="finishFuelingGoPrint()" class="w-full btn-accent text-[14px] flex items-center justify-center gap-1.5">
                         🧾 完成入油 · 打印小票
                     </button>
                 </div>
 
                 <!-- 進度列 -->
-                <div class="card !py-2.5 !px-3.5 flex items-center justify-between">
+                <div class="card !py-2 !px-3 flex items-center justify-between">
                     <div class="flex items-center gap-2 text-xs">
                         <span class="text-gray-400 font-semibold">目前進度：</span>
                         <span id="progress-count" class="px-2 py-0.5 rounded-full bg-[#262b28] text-white font-bold">0 部</span>
                         <span id="progress-liters" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">總計 0 L</span>
                     </div>
-                    <button type="button" onclick="switchTab('list')" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-[#252a27] border border-[#3a423d] text-gray-200">
+                    <button type="button" onclick="switchTab('list')" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#252a27] border border-[#3a423d] text-gray-200">
                         查看清單
                     </button>
                 </div>
