@@ -354,6 +354,17 @@
             </button>
         </header>
 
+        <!-- 未同步至 NAS 提示條 (頁面載入及有待補傳單據時顯示) -->
+        <div id="global-sync-banner" class="hidden shrink-0 px-3 py-2 bg-amber-950/90 border-b border-amber-500/40 flex items-center justify-between gap-2 z-20">
+            <div class="min-w-0">
+                <p id="global-sync-text" class="text-xs font-bold text-amber-200 truncate">☁️ 尚有 0 筆入油單未同步</p>
+                <p id="global-sync-sub" class="text-[10.5px] text-amber-100/80 truncate hidden"></p>
+            </div>
+            <button type="button" id="btn-global-retry-sync" onclick="retryPendingSync()" class="shrink-0 text-xs font-bold px-2.5 py-1.5 rounded-lg bg-amber-500 text-gray-950 active:scale-95">
+                立即補傳
+            </button>
+        </div>
+
         <!-- 主內容區 -->
         <main class="app-main">
             <!-- 第 1 版：地盤資料 -->
@@ -517,6 +528,16 @@
                             <button type="button" onclick="clearAllHistory()" class="btn-secondary !py-1.5 !px-2.5 text-xs text-red-400">清空</button>
                         </div>
                     </div>
+                    <!-- NAS 同步狀態與補傳區 -->
+                    <div id="history-sync-panel" class="rounded-xl bg-[#222624] border border-[#343b37] p-2.5 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p id="history-sync-title" class="text-xs font-bold text-emerald-300 truncate">☁️ NAS 同步狀態</p>
+                            <p id="history-sync-detail" class="text-[11px] text-gray-400 truncate">目前無待補傳記錄</p>
+                        </div>
+                        <button type="button" id="btn-history-retry-sync" onclick="retryPendingSync()" class="hidden shrink-0 btn-accent !py-1.5 !px-3 text-xs">
+                            重試同步
+                        </button>
+                    </div>
                     <div id="history-list-container" class="space-y-2.5"></div>
                 </div>
             </section>
@@ -635,7 +656,7 @@
 
     <!-- 設定彈窗 -->
     <div id="settings-modal" class="modal-backdrop hidden">
-        <div class="card w-full max-w-sm space-y-3">
+        <div class="card w-full max-w-sm max-h-[88dvh] overflow-y-auto space-y-3">
             <div class="flex items-center justify-between">
                 <h3 class="text-base font-bold text-white">系統與列印設定</h3>
                 <button type="button" onclick="closeSettingsModal()" class="text-gray-400 hover:text-white text-xl leading-none">&times;</button>
@@ -665,6 +686,21 @@
                     <option value="grouped">同頁連印（1→1→2→2，較快）</option>
                 </select>
             </div>
+            <div class="pt-2 border-t border-[#2e3430] space-y-2.5">
+                <p class="text-xs font-bold text-emerald-400">☁️ Synology NAS 直接同步設定</p>
+                <div>
+                    <label for="setting-nas-url" class="field-label">NAS 同步網址</label>
+                    <input id="setting-nas-url" type="url" class="field-input !py-2 !text-sm" placeholder="https://grpt.synology.me:8443/api/sync" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+                </div>
+                <div>
+                    <label for="setting-nas-api-key" class="field-label">同步密鑰 (API Key)</label>
+                    <div class="flex items-center gap-1.5">
+                        <input id="setting-nas-api-key" type="password" class="field-input !py-2 !text-sm flex-1 min-w-0" placeholder="請輸入 x-api-key 密鑰" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+                        <button type="button" id="btn-toggle-api-key" onclick="toggleApiKeyVisibility()" aria-pressed="false" aria-label="顯示或隱藏同步密鑰" class="btn-secondary !py-2 !px-2.5 text-xs shrink-0">顯示</button>
+                    </div>
+                    <p class="text-[10.5px] text-gray-400 mt-1 leading-snug">密鑰僅儲存於本機 localStorage；留空或離線時仍可封存並保留在待同步佇列。</p>
+                </div>
+            </div>
             <div class="grid grid-cols-2 gap-2 pt-1">
                 <button type="button" onclick="closeSettingsModal()" class="btn-secondary text-sm">取消</button>
                 <button type="button" onclick="saveSettings()" class="btn-primary text-sm">儲存設定</button>
@@ -692,10 +728,67 @@
         };
 
         const DEFAULT_SITES = {
+            // 房屋 / 建築項目
             'BJZ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '啟德新急症室醫院(Site B)' },
-            'BLZ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '啟德新急症室醫院(Site B)' },
-            'CED': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '啟德發展區工程' },
+            'BJM': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '重建九龍仔游泳池' },
+            'BLA': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '西鐵錦上路站第一期物業發展' },
+            'BLJ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '設計及建造缸瓦甫警察訓練設施' },
+            'BLO': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '數據中心發展項目' },
+            'BLQ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '文物修復資源中心' },
+            'BLR': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '落馬洲河套區隔離設施及相關醫院保養維修工程(元朗)' },
+            'BLS': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '將軍澳日出康城13期住宅' },
+            'BLT': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '柴灣道391號及地段178號住宅發展' },
+            'BLU': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '中環H18地盤C發展項目' },
+            'BLZ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '包設計及建造安達臣道石礦場發展用地聯用岩洞發展' },
+            'BMD': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '中環新海濱IL9088發展項目總承包工程(3A地盤)' },
+            'BMF': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '九龍土瓜灣庇利街及榮光街KIL11279發展項目' },
+            'BMG': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '元朗錦上路1號地盤第1及2期公營房屋發展' },
+            'BMJ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '美東邨重建(早期部分)' },
+            'BMK': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '設計及建造錦上路第4a號地盤第一及二期公營房屋發展' },
+            'BML': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '土瓜灣鴻福街銀漢街項目' },
+            'BMM': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '柴灣水務署總部及懲教署總部大樓工程' },
+            'BMN2': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '屯門第29區西公營房屋發展計劃' },
+            'BMN3': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '白田邨重建計劃第十期地下通道' },
+            'BMO': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '東涌第46區公營房屋發展項目' },
+            'BMP': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '香港故宮文化博物館交通改善工程' },
+            'BMS': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '沙田火炭穗輝工廠大廈公營房屋發展計劃（合約20240551）' },
+            'BMT': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '荃灣寶豐路地段427號住宅發展項目' },
+            'BMW': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '古洞29區' },
+            'BMX': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '香港大學明德村學生宿舍改造項目' },
+            'ECD': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '尖沙咀天文台總部副樓興建工程' },
+
+            // 基礎公司項目
+            'FEZ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '小蠔灣站磨樁工程' },
+            'FFD': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '元朗南公屋基礎工程' },
             'FFG': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '元朗朗邊二期公屋基礎工程' },
+            'FFH': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '薄扶林雞籠灣北基礎工程(基)' },
+            'FFI': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '古洞北粉嶺公路預鑽工字樁工程(基)' },
+            'FFJ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '將軍澳中國銀行信科中心基礎工程(基)' },
+            'FFK': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '洪水橋淨水設施地基工程(基)' },
+            'FFL': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '沙嶺數據產業園前期工程(基)' },
+            'FFM': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '1701基礎工程二期(基)' },
+            'FFO': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '香港綜合廢物管理設施第二期 I PARK 2' },
+            'FFP': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '深水埗 澤安道' },
+
+            // 土木公司項目
+            'CED': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '搬遷沙田污水處理廠往岩洞 – 主體岩洞建造工程' },
+            'CEP': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '元朗防洪壩及明渠改善計劃' },
+            'CEQ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '安達臣道石礦場聯用岩洞發展' },
+            'CER': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '搬遷沙田污水處理廠往岩洞—附屬建築物、岩洞通風系統及相關工程' },
+            'CES1': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '新界西堆填區擴建計劃' },
+            'CET': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '小蠔灣車廠物業發展-小蠔灣站及相關建造工程' },
+            'CEU': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '寶豐路擴建及改善工程' },
+            'CEW': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '古洞北新發展區餘下工程-粉嶺公路(古洞段)改善工程及相關工程' },
+            'CEY': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '匡湖居至西貢市之間的西貢公路分隔車道工程' },
+            'CEZ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '洪水橋淨水設施第1期-土木工程' },
+
+            // 新增 / 網上臨時編號項目
+            '新增-01': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '古洞（曾豪傑跟進）' },
+            '網上-01': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '香港綜合廢物管理設施第二期（I·PARK2，屯門曾咀）' },
+            '網上-02': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '青衣先進建造業產業大樓（香港首個BOT項目）' },
+            '網上-04': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '西貢安達臣道石礦場消防局暨救護站、部門宿舍及設施（SSP504）' },
+
+            // 原有保留常用項目
             'KTC': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '啟德體育園' },
             'TKL': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '將軍澳跨灣連接路' },
             'TCW': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '東涌新市鎮擴展(東)' },
@@ -718,6 +811,40 @@
             return `${d}/${m}/${y}`;
         }
 
+        function formatDateYYYYMMDD(dateObj) {
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const y = dateObj.getFullYear();
+            return `${y}-${m}-${d}`;
+        }
+
+        function generateDeliveryId(dateObj = new Date()) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            const hh = String(dateObj.getHours()).padStart(2, '0');
+            const mm = String(dateObj.getMinutes()).padStart(2, '0');
+            const ss = String(dateObj.getSeconds()).padStart(2, '0');
+            let rand = '';
+            if (window.crypto && window.crypto.getRandomValues) {
+                const bytes = new Uint8Array(3);
+                window.crypto.getRandomValues(bytes);
+                rand = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('').slice(0, 4).toUpperCase();
+            } else {
+                rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+            }
+            return `DLV-${y}${m}${d}-${hh}${mm}${ss}-${rand}`;
+        }
+
+        function escapeHtmlText(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function splitClientAndLocation(raw) {
             const txt = String(raw || '').trim().replace(/\s+/g, ' ');
             if (!txt) return { client: '', location: '' };
@@ -729,9 +856,15 @@
         }
 
         // ============================================================
-        // 2. 狀態儲存模組 (DieselStore)
+        // 2. 狀態儲存模組 (DieselStore) 與 NAS 離線同步佇列
         // ============================================================
         const STORAGE_KEY = 'fuelai_state_v4';
+        const DEFAULT_NAS_SYNC_URL = 'https://grpt.synology.me:8443/api/sync';
+        const NAS_SYNC_TIMEOUT_MS = 15000;
+
+        let isSyncingQueue = false;
+        let lastSyncError = '';
+
         let appState = {
             siteCode: '',
             client: '',
@@ -746,7 +879,10 @@
             density: 3,
             speedMode: 'balanced',
             printOrder: 'collated',
-            previewPage: 1
+            previewPage: 1,
+            nasSyncUrl: DEFAULT_NAS_SYNC_URL,
+            nasApiKey: '',
+            pendingSyncQueue: []
         };
 
         function loadState() {
@@ -758,6 +894,21 @@
                 }
                 if (!['60x38', '60x40', '55x40'].includes(appState.labelSize)) {
                     appState.labelSize = '60x38';
+                }
+                if (typeof appState.nasSyncUrl !== 'string' || !appState.nasSyncUrl.trim()) {
+                    appState.nasSyncUrl = DEFAULT_NAS_SYNC_URL;
+                }
+                if (typeof appState.nasApiKey !== 'string') {
+                    appState.nasApiKey = '';
+                }
+                if (!Array.isArray(appState.pendingSyncQueue)) {
+                    appState.pendingSyncQueue = [];
+                }
+                if (!Array.isArray(appState.history)) {
+                    appState.history = [];
+                }
+                if (!Array.isArray(appState.records)) {
+                    appState.records = [];
                 }
                 // 兼容舊暫存中未拆開的「聯創 東涌」
                 if (!appState.client && appState.siteCode && !DEFAULT_SITES[appState.siteCode.toUpperCase()]) {
@@ -1311,21 +1462,255 @@
             renderFuelTab();
         }
 
+        function updateSyncUI() {
+            const pendingCount = Array.isArray(appState.pendingSyncQueue) ? appState.pendingSyncQueue.length : 0;
+            const globalBanner = document.getElementById('global-sync-banner');
+            const globalText = document.getElementById('global-sync-text');
+            const globalSub = document.getElementById('global-sync-sub');
+            const globalBtn = document.getElementById('btn-global-retry-sync');
+
+            const histPanel = document.getElementById('history-sync-panel');
+            const histTitle = document.getElementById('history-sync-title');
+            const histDetail = document.getElementById('history-sync-detail');
+            const histBtn = document.getElementById('btn-history-retry-sync');
+
+            if (globalBanner) {
+                if (pendingCount > 0) {
+                    globalBanner.classList.remove('hidden');
+                    globalText.textContent = isSyncingQueue
+                        ? `☁️ 正在同步至 NAS（尚餘 ${pendingCount} 筆）...`
+                        : `☁️ 未同步筆數：${pendingCount} 筆（本機已暫存）`;
+                    if (lastSyncError && !isSyncingQueue) {
+                        globalSub.textContent = lastSyncError;
+                        globalSub.classList.remove('hidden');
+                    } else {
+                        globalSub.classList.add('hidden');
+                    }
+                    globalBtn.disabled = isSyncingQueue;
+                    globalBtn.textContent = isSyncingQueue ? '同步中...' : '立即補傳';
+                } else {
+                    globalBanner.classList.add('hidden');
+                }
+            }
+
+            if (histPanel) {
+                if (pendingCount > 0) {
+                    histPanel.className = 'rounded-xl bg-amber-950/45 border border-amber-500/40 p-2.5 flex items-center justify-between gap-2';
+                    histTitle.className = 'text-xs font-bold text-amber-200 truncate';
+                    histTitle.textContent = isSyncingQueue
+                        ? `☁️ 正在補傳至 NAS（尚餘 ${pendingCount} 筆）...`
+                        : `⏳ 待同步至 NAS：${pendingCount} 筆`;
+                    histDetail.className = 'text-[11px] text-amber-100/80 truncate';
+                    histDetail.textContent = lastSyncError || '有訊號時會自動補傳，或按右側立即重試';
+                    histBtn.classList.remove('hidden');
+                    histBtn.disabled = isSyncingQueue;
+                    histBtn.textContent = isSyncingQueue ? '同步中...' : '立即補傳';
+                } else if (!appState.nasApiKey || !appState.nasApiKey.trim()) {
+                    histPanel.className = 'rounded-xl bg-[#222624] border border-[#343b37] p-2.5 flex items-center justify-between gap-2';
+                    histTitle.className = 'text-xs font-bold text-gray-200 truncate';
+                    histTitle.textContent = '☁️ 尚未設定 NAS 同步密鑰';
+                    histDetail.className = 'text-[11px] text-gray-400 truncate';
+                    histDetail.textContent = '請點右上角設定輸入同步密鑰以啟用自動同步';
+                    histBtn.classList.add('hidden');
+                } else {
+                    histPanel.className = 'rounded-xl bg-emerald-950/35 border border-emerald-700/40 p-2.5 flex items-center justify-between gap-2';
+                    histTitle.className = 'text-xs font-bold text-emerald-300 truncate';
+                    histTitle.textContent = '✓ NAS 同步正常（0 筆待補傳）';
+                    histDetail.className = 'text-[11px] text-gray-300 truncate';
+                    histDetail.textContent = appState.nasSyncUrl || DEFAULT_NAS_SYNC_URL;
+                    histBtn.classList.add('hidden');
+                }
+            }
+        }
+
+        function markHistorySyncStatus(deliveryId, status, syncedAt) {
+            if (!deliveryId || !Array.isArray(appState.history)) return;
+            const target = appState.history.find(h => h && h.deliveryId === deliveryId);
+            if (target) {
+                target.syncStatus = status;
+                if (syncedAt) target.syncedAt = syncedAt;
+            }
+        }
+
+        async function postDeliveryToNas(payload, syncUrl, apiKey) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), NAS_SYNC_TIMEOUT_MS);
+            try {
+                const bodyObj = { ...payload, syncedAt: new Date().toISOString() };
+                const res = await fetch(syncUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-api-key': apiKey
+                    },
+                    body: JSON.stringify(bodyObj),
+                    signal: controller.signal
+                });
+                if (!res.ok) {
+                    let serverErr = '';
+                    try {
+                        const j = await res.json();
+                        if (j && j.error) serverErr = j.error;
+                    } catch (_) {}
+                    const err = new Error(serverErr ? `HTTP ${res.status}：${serverErr}` : `HTTP ${res.status} 同步失敗`);
+                    err.statusCode = res.status;
+                    throw err;
+                }
+                return { ok: true, syncedAt: bodyObj.syncedAt };
+            } catch (err) {
+                if (err && err.name === 'AbortError') {
+                    const timeoutErr = new Error('連線逾時（15秒），已保留待補傳');
+                    timeoutErr.isNetwork = true;
+                    throw timeoutErr;
+                }
+                if (err && !err.statusCode) {
+                    const netErr = new Error('網絡無法連線至 NAS，已保留待補傳');
+                    netErr.isNetwork = true;
+                    throw netErr;
+                }
+                throw err;
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        async function syncPendingQueue(options = {}) {
+            const { manual = false } = options;
+            if (isSyncingQueue) return;
+
+            const queue = Array.isArray(appState.pendingSyncQueue) ? appState.pendingSyncQueue : [];
+            if (queue.length === 0) {
+                lastSyncError = '';
+                updateSyncUI();
+                if (manual) {
+                    showModal('NAS 同步狀態', '目前沒有待補傳的入油記錄。');
+                }
+                return;
+            }
+
+            const syncUrl = String(appState.nasSyncUrl || '').trim();
+            const apiKey = String(appState.nasApiKey || '').trim();
+
+            if (!syncUrl || !/^https?:\/\//i.test(syncUrl)) {
+                lastSyncError = 'NAS 同步網址格式不正確，請於設定中檢查';
+                updateSyncUI();
+                if (manual) {
+                    showModal('尚未設定同步網址', '請先到右上角「系統與列印設定」填寫正確的 NAS 同步網址（https://...）。', [
+                        { text: '關閉', className: 'btn-secondary' },
+                        { text: '前往設定', className: 'btn-primary', onClick: () => openSettingsModal() }
+                    ]);
+                }
+                return;
+            }
+
+            if (!apiKey) {
+                lastSyncError = '尚未填寫同步密鑰 (API Key)，記錄已暫存本機';
+                updateSyncUI();
+                if (manual) {
+                    showModal('尚未設定同步密鑰', `尚有 ${queue.length} 筆記錄暫存於本機。\n請先到右上角「系統與列印設定」輸入同步密鑰 (API Key) 後再補傳。`, [
+                        { text: '稍後再設', className: 'btn-secondary' },
+                        { text: '前往設定', className: 'btn-primary', onClick: () => openSettingsModal() }
+                    ]);
+                }
+                return;
+            }
+
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                lastSyncError = '目前無網絡訊號，恢復連線後將自動補傳';
+                updateSyncUI();
+                if (manual) {
+                    showModal('目前離線', `偵測到裝置暫無網絡訊號，尚餘 ${queue.length} 筆待補傳記錄已安全保存於本機。`);
+                }
+                return;
+            }
+
+            isSyncingQueue = true;
+            lastSyncError = '';
+            updateSyncUI();
+
+            let successCount = 0;
+            let failMessage = '';
+            const snapshot = [...appState.pendingSyncQueue];
+
+            try {
+                for (const item of snapshot) {
+                    try {
+                        const result = await postDeliveryToNas(item, syncUrl, apiKey);
+                        appState.pendingSyncQueue = appState.pendingSyncQueue.filter(
+                            q => q && q.deliveryId !== item.deliveryId
+                        );
+                        markHistorySyncStatus(item.deliveryId, 'synced', result.syncedAt);
+                        saveState();
+                        successCount++;
+                        updateSyncUI();
+                    } catch (err) {
+                        failMessage = err.message || '同步失敗，已保留於佇列';
+                        lastSyncError = failMessage;
+                        markHistorySyncStatus(item.deliveryId, 'failed');
+                        saveState();
+                        // 斷網、逾時或金鑰錯誤 (401/403) 時中止本輪其餘筆數，避免無謂重試
+                        if (err.isNetwork || err.statusCode === 401 || err.statusCode === 403 || err.statusCode >= 500) {
+                            break;
+                        }
+                    }
+                }
+            } finally {
+                isSyncingQueue = false;
+                if (appState.pendingSyncQueue.length === 0) {
+                    lastSyncError = '';
+                }
+                updateSyncUI();
+                const histTab = document.getElementById('tab-history');
+                if (histTab && !histTab.classList.contains('hidden')) {
+                    renderHistoryList();
+                }
+            }
+
+            if (manual) {
+                const remain = appState.pendingSyncQueue.length;
+                if (remain === 0) {
+                    showModal('補傳完成', `已成功將 ${successCount} 筆入油記錄同步至 Synology NAS。`);
+                } else {
+                    const prefix = successCount > 0 ? `已成功補傳 ${successCount} 筆，` : '';
+                    showModal('同步未完成', `${prefix}尚餘 ${remain} 筆保留在本機佇列。\n原因：${failMessage || '請檢查網絡或同步設定'}`);
+                }
+            }
+        }
+
+        function retryPendingSync() {
+            syncPendingQueue({ manual: true });
+        }
+
         function renderHistoryList() {
+            updateSyncUI();
             const container = document.getElementById('history-list-container');
             if (!appState.history.length) {
                 container.innerHTML = '<p class="text-center text-sm text-gray-400 py-8">暫無歷史交貨記錄</p>';
                 return;
             }
-            container.innerHTML = appState.history.map((h, i) => `
+            const pendingIds = new Set(
+                (appState.pendingSyncQueue || []).map(item => item && item.deliveryId).filter(Boolean)
+            );
+            container.innerHTML = appState.history.map((h, i) => {
+                const isPending = h.deliveryId && pendingIds.has(h.deliveryId);
+                let syncBadge = '';
+                if (isPending) {
+                    syncBadge = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">⏳ 未同步</span>';
+                } else if (h.syncStatus === 'synced') {
+                    syncBadge = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">✓ 已同步</span>';
+                }
+                return `
                 <div class="rounded-xl bg-[#222624] border border-[#343b37] p-3 space-y-2">
                     <div class="space-y-1">
-                        <div class="flex items-center justify-between">
-                            <span class="text-sm font-bold text-emerald-300">${h.client || '未填客戶'}</span>
-                            <span class="text-[11px] text-gray-400">${h.date}</span>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="text-sm font-bold text-emerald-300 truncate">${escapeHtmlText(h.client || '未填客戶')}</span>
+                                ${syncBadge}
+                            </div>
+                            <span class="text-[11px] text-gray-400 shrink-0">${escapeHtmlText(h.date)}</span>
                         </div>
-                        <p class="text-xs text-gray-200">${h.location || '—'}</p>
-                        <p class="text-[11px] text-gray-400">${h.product} · ${h.truckPlate || '—'} · ${(h.records || []).length} 部 · ${h.totalLiters} L</p>
+                        <p class="text-xs text-gray-200">${escapeHtmlText(h.location || '—')}</p>
+                        <p class="text-[11px] text-gray-400">${escapeHtmlText(h.product)} · ${escapeHtmlText(h.truckPlate || '—')} · ${(h.records || []).length} 部 · ${escapeHtmlText(h.totalLiters)} L</p>
                     </div>
                     <div class="flex items-center gap-2 pt-1 border-t border-[#2e3430]">
                         <button type="button" onclick="reprintHistoryItem(${i})" class="flex-1 btn-accent !py-1.5 text-xs flex items-center justify-center gap-1">
@@ -1336,7 +1721,8 @@
                         </button>
                     </div>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
 
         function reprintHistoryItem(idx) {
@@ -1388,22 +1774,59 @@
                 showModal('提示', '目前沒有入油記錄需要封存。');
                 return;
             }
-            showModal('確認完成本次入油', '將會把本次交貨記錄封存至歷史記錄，並清空資料準備交下一個客戶。', [
+            showModal('確認完成本次入油', '將會把本次交貨記錄封存至歷史記錄並嘗試同步至 NAS，同時清空資料準備交下一個客戶。', [
                 { text: '取消', className: 'btn-secondary' },
                 {
                     text: '確認完成',
                     className: 'btn-danger',
                     onClick: () => {
+                        const now = new Date();
+                        const deliveryId = generateDeliveryId(now);
+                        const recordsCopy = appState.records.map(r => ({ ...r }));
+                        const productText = formatProductDisplay(appState.productKey, appState.client);
+                        const totalLiters = getTotalLiters(recordsCopy);
+                        const clientVal = appState.client || '';
+                        const contractVal = appState.contract || '';
+                        const locationVal = appState.location || '';
+                        const siteCodeVal = appState.siteCode || '';
+                        const truckPlateVal = appState.truckPlate || '';
+
+                        // 1. 保留原有離線歷史記錄封存（維持 DD/MM/YYYY 格式供補印標籤使用）
                         appState.history.unshift({
-                            date: formatDateDDMMYYYY(new Date()),
-                            client: appState.client,
-                            contract: appState.contract,
-                            location: appState.location,
-                            truckPlate: appState.truckPlate,
-                            product: formatProductDisplay(appState.productKey, appState.client),
-                            totalLiters: getTotalLiters(),
-                            records: [...appState.records]
+                            deliveryId,
+                            date: formatDateDDMMYYYY(now),
+                            client: clientVal,
+                            contract: contractVal,
+                            location: locationVal,
+                            siteCode: siteCodeVal,
+                            truckPlate: truckPlateVal,
+                            product: productText,
+                            totalLiters,
+                            records: recordsCopy,
+                            syncStatus: 'pending'
                         });
+
+                        // 2. 組裝結構化 NAS 同步 payload 並先存入離線佇列確保不漏單
+                        const syncPayload = {
+                            deliveryId,
+                            syncedAt: now.toISOString(),
+                            date: formatDateYYYYMMDD(now),
+                            client: clientVal || siteCodeVal || locationVal || '未填客戶',
+                            contract: contractVal,
+                            location: locationVal,
+                            siteCode: siteCodeVal,
+                            truckPlate: truckPlateVal,
+                            product: productText,
+                            totalLiters,
+                            machineCount: recordsCopy.length,
+                            records: recordsCopy
+                        };
+                        if (!Array.isArray(appState.pendingSyncQueue)) {
+                            appState.pendingSyncQueue = [];
+                        }
+                        appState.pendingSyncQueue.push(syncPayload);
+
+                        // 3. 清空本次作業狀態準備交下一個客戶
                         appState.records = [];
                         appState.siteCode = '';
                         appState.client = '';
@@ -1419,7 +1842,11 @@
                         saveState();
                         updateSitePreview();
                         updateProductButtons();
+                        updateSyncUI();
                         switchTab('site');
+
+                        // 4. 立即於背景嘗試 POST 同步至 NAS（斷線/逾時/失敗自動留在佇列待補傳）
+                        syncPendingQueue({ silent: true });
                     }
                 }
             ]);
@@ -1528,7 +1955,6 @@
             ctx.font = '600 20px "Noto Sans TC", "Inter", sans-serif';
             const sumLabelW = 122;
             const sumColonX = padX + sumLabelW;
-            const sumValX = sumColonX + 18;
 
             drawJustifiedLabel(ctx, '本次入油數量', padX, lineY + 11, sumLabelW);
             ctx.fillText(`：${data.totalLiters} 公升`, sumColonX, lineY + 11);
@@ -1644,16 +2070,16 @@
             if (appState.previewPage === 1) {
                 card.innerHTML = `
                     <div class="space-y-0.5">
-                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>客</span><span>戶</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${data.client || '—'}</span></div>
-                        ${data.contract ? `<div class="receipt-kv-row"><span class="receipt-kv-label"><span>合</span><span>約</span><span>編</span><span>號</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${data.contract}</span></div>` : ''}
-                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>地</span><span>點</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${data.location || '—'}</span></div>
-                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>產</span><span>品</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${data.productText}</span></div>
-                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>交</span><span>貨</span><span>車</span><span>牌</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${data.truckPlate || '—'}</span></div>
-                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>交</span><span>貨</span><span>日</span><span>期</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${data.date}</span></div>
+                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>客</span><span>戶</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${escapeHtmlText(data.client || '—')}</span></div>
+                        ${data.contract ? `<div class="receipt-kv-row"><span class="receipt-kv-label"><span>合</span><span>約</span><span>編</span><span>號</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${escapeHtmlText(data.contract)}</span></div>` : ''}
+                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>地</span><span>點</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${escapeHtmlText(data.location || '—')}</span></div>
+                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>產</span><span>品</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${escapeHtmlText(data.productText)}</span></div>
+                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>交</span><span>貨</span><span>車</span><span>牌</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${escapeHtmlText(data.truckPlate || '—')}</span></div>
+                        <div class="receipt-kv-row"><span class="receipt-kv-label"><span>交</span><span>貨</span><span>日</span><span>期</span></span><span class="receipt-kv-colon">：</span><span class="receipt-kv-val">${escapeHtmlText(data.date)}</span></div>
                     </div>
                     <div class="border-t-2 border-neutral-900 pt-1.5 flex items-end justify-between">
                         <div>
-                            <div class="receipt-summary-row"><span class="receipt-summary-label">本次入油數量</span><span>：${data.totalLiters} 公升</span></div>
+                            <div class="receipt-summary-row"><span class="receipt-summary-label">本次入油數量</span><span>：${escapeHtmlText(data.totalLiters)} 公升</span></div>
                             <div class="receipt-summary-row"><span class="receipt-summary-label">入油機械數量</span><span>：${data.records.length} 部</span></div>
                         </div>
                         <span class="text-[10.5px] font-semibold text-neutral-900">第 1 頁 / 共 ${totalPages} 頁</span>
@@ -1671,9 +2097,9 @@
                                 <div class="receipt-row">
                                     <span class="flex items-baseline min-w-0">
                                         <span class="inline-block ${isDouble ? 'w-[18px]' : 'w-[22px]'} text-right shrink-0 mr-1">${offset + idx + 1}.</span>
-                                        <span class="truncate">${it.id}</span>
+                                        <span class="truncate">${escapeHtmlText(it.id)}</span>
                                     </span>
-                                    <span class="shrink-0">${it.liters}L</span>
+                                    <span class="shrink-0">${escapeHtmlText(it.liters)}L</span>
                                 </div>
                             `).join('')}
                         </div>
@@ -1818,10 +2244,29 @@
             exportCSVRows([header, ...rows], `FuelAI_歷史記錄.csv`);
         }
 
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById('setting-nas-api-key');
+            const btn = document.getElementById('btn-toggle-api-key');
+            if (!input || !btn) return;
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            btn.textContent = isHidden ? '隱藏' : '顯示';
+            btn.setAttribute('aria-pressed', String(isHidden));
+        }
+
         function openSettingsModal() {
             document.getElementById('setting-density').value = String(appState.density);
             document.getElementById('setting-speed').value = appState.speedMode;
             document.getElementById('setting-order').value = appState.printOrder;
+            document.getElementById('setting-nas-url').value = appState.nasSyncUrl || DEFAULT_NAS_SYNC_URL;
+            const keyInput = document.getElementById('setting-nas-api-key');
+            const toggleBtn = document.getElementById('btn-toggle-api-key');
+            keyInput.value = appState.nasApiKey || '';
+            keyInput.type = 'password';
+            if (toggleBtn) {
+                toggleBtn.textContent = '顯示';
+                toggleBtn.setAttribute('aria-pressed', 'false');
+            }
             document.getElementById('settings-modal').classList.remove('hidden');
         }
 
@@ -1833,8 +2278,15 @@
             appState.density = Number(document.getElementById('setting-density').value) || 3;
             appState.speedMode = document.getElementById('setting-speed').value;
             appState.printOrder = document.getElementById('setting-order').value;
+            const rawUrl = document.getElementById('setting-nas-url').value.trim();
+            appState.nasSyncUrl = rawUrl || DEFAULT_NAS_SYNC_URL;
+            appState.nasApiKey = document.getElementById('setting-nas-api-key').value.trim();
             saveState();
             closeSettingsModal();
+            updateSyncUI();
+            if (appState.pendingSyncQueue.length > 0 && appState.nasApiKey) {
+                syncPendingQueue({ silent: true });
+            }
         }
 
         // ============================================================
@@ -1865,7 +2317,20 @@
             updateSitePreview();
             updateProductButtons();
             updatePrinterUI();
+            updateSyncUI();
             switchTab(appState.records.length > 0 ? 'fuel' : 'site');
+
+            // 頁面載入及網路恢復連線時自動嘗試補傳未同步佇列
+            if (appState.pendingSyncQueue.length > 0) {
+                syncPendingQueue({ silent: true });
+            }
+            window.addEventListener('online', () => {
+                if (appState.pendingSyncQueue.length > 0) {
+                    syncPendingQueue({ silent: true });
+                } else {
+                    updateSyncUI();
+                }
+            });
 
             // iPhone Safari / Bluefy (WKWebView) 鍵盤彈出與收起防推高、自動鎖回頂部
             const isTextInput = el => Boolean(
