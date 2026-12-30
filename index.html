@@ -182,14 +182,18 @@
         }
 
         .product-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
             background-color: #222624;
             border: 1.5px solid #363e39;
             border-radius: 12px;
-            padding: 10px 8px;
+            padding: 8px 4px;
             color: #d1d5db;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 600;
-            line-height: 1.3;
+            line-height: 1.25;
             text-align: center;
             transition: all 0.15s ease;
         }
@@ -389,19 +393,20 @@
                     <div class="grid grid-cols-2 gap-2.5">
                         <div>
                             <label class="field-label">地盤代碼 / 客戶 地點</label>
-                            <input id="site-code-input" type="text" class="field-input" placeholder="如 BJZ 或 聯創 東涌" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+                            <input id="site-code-input" type="text" class="field-input" placeholder="如 BJZ 或 聯創 東涌" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
                         </div>
                         <div>
                             <label class="field-label">交貨車牌</label>
-                            <input id="truck-plate-input" type="text" class="field-input" placeholder="如 XV8631" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+                            <input id="truck-plate-input" type="text" class="field-input" placeholder="如 XV8631" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
                         </div>
                     </div>
 
                     <div>
                         <label class="field-label">產品選擇</label>
-                        <div class="grid grid-cols-2 gap-2">
+                        <div class="grid grid-cols-3 gap-1.5">
                             <button type="button" id="btn-product-red" onclick="selectProduct('red')" class="product-btn"></button>
                             <button type="button" id="btn-product-b5" onclick="selectProduct('b5')" class="product-btn"></button>
+                            <button type="button" id="btn-product-euro5" onclick="selectProduct('euro5')" class="product-btn"></button>
                         </div>
                     </div>
 
@@ -409,15 +414,15 @@
                     <div id="manual-site-fields" class="hidden space-y-2.5 pt-2 border-t border-[#2e3430]">
                         <div>
                             <label class="field-label">客戶名稱</label>
-                            <input id="manual-client-input" type="text" class="field-input" placeholder="如：中國建築 或 聯創" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="handleManualSiteChange()">
+                            <input id="manual-client-input" type="text" class="field-input" placeholder="如：中國建築 或 聯創" autocapitalize="characters" autocorrect="off" spellcheck="false">
                         </div>
                         <div>
                             <label class="field-label">合約編號（選填）</label>
-                            <input id="manual-contract-input" type="text" class="field-input" placeholder="中建預設 DCP/GEN/27010/00" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="handleManualSiteChange()">
+                            <input id="manual-contract-input" type="text" class="field-input" placeholder="中建預設 DCP/GEN/27010/00" autocapitalize="characters" autocorrect="off" spellcheck="false">
                         </div>
                         <div>
                             <label class="field-label">地點 / 項目名稱</label>
-                            <input id="manual-location-input" type="text" class="field-input" placeholder="如：東涌 或 啟德新急症室醫院" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="handleManualSiteChange()">
+                            <input id="manual-location-input" type="text" class="field-input" placeholder="如：東涌 或 啟德新急症室醫院" autocapitalize="characters" autocorrect="off" spellcheck="false">
                         </div>
                     </div>
 
@@ -473,7 +478,7 @@
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="field-label">機身編號</label>
-                            <input id="machine-id-input" type="text" class="field-input" placeholder="如：發電機01" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+                            <input id="machine-id-input" type="text" class="field-input" placeholder="如：發電機01" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
                         </div>
                         <div>
                             <label id="meter-label" class="field-label">實際入油量 (L)</label>
@@ -747,7 +752,8 @@
         const CHINA_STATE_CONTRACT = 'DCP/GEN/27010/00';
         const PRODUCT_OPTIONS = {
             red: { key: 'red', name: '工業用超低硫紅柴油', code: '0A0301' },
-            b5: { key: 'b5', name: 'B5生化柴油', code: '0A0701' }
+            b5: { key: 'b5', name: 'B5生化柴油', code: '0A0701' },
+            euro5: { key: 'euro5', name: '歐盟5柴油', code: '' }
         };
 
         const DEFAULT_SITES = {
@@ -824,7 +830,37 @@
 
         function formatProductDisplay(productKey, clientName) {
             const p = PRODUCT_OPTIONS[productKey] || PRODUCT_OPTIONS.red;
-            return isChinaStateClient(clientName) ? `${p.name}(${p.code})` : p.name;
+            return (isChinaStateClient(clientName) && p.code) ? `${p.name}(${p.code})` : p.name;
+        }
+
+        function toUpperEnglish(str) {
+            return String(str || '').replace(/[a-z]/g, ch => ch.toUpperCase());
+        }
+
+        function bindAutoUppercase(el, onUpdate) {
+            if (!el) return;
+            let composing = false;
+            const applyUpper = () => {
+                const prev = el.value;
+                const next = toUpperEnglish(prev);
+                if (prev !== next) {
+                    const start = el.selectionStart;
+                    const end = el.selectionEnd;
+                    el.value = next;
+                    if (typeof start === 'number' && typeof end === 'number') {
+                        try { el.setSelectionRange(start, end); } catch (_) {}
+                    }
+                }
+                if (onUpdate) onUpdate(el);
+            };
+            el.addEventListener('compositionstart', () => { composing = true; });
+            el.addEventListener('compositionend', () => {
+                composing = false;
+                applyUpper();
+            });
+            el.addEventListener('input', () => {
+                if (!composing) applyUpper();
+            });
         }
 
         function formatDateDDMMYYYY(dateObj) {
@@ -1279,10 +1315,17 @@
             const isCS = isChinaStateClient(appState.client);
             const redBtn = document.getElementById('btn-product-red');
             const b5Btn = document.getElementById('btn-product-b5');
-            redBtn.innerHTML = isCS ? '工業用超低硫紅柴油<br><span class="text-[11px] opacity-80">(0A0301)</span>' : '工業用超低硫紅柴油';
-            b5Btn.innerHTML = isCS ? 'B5生化柴油<br><span class="text-[11px] opacity-80">(0A0701)</span>' : 'B5生化柴油';
+            const euro5Btn = document.getElementById('btn-product-euro5');
+            redBtn.innerHTML = isCS
+                ? '<span>工業用超低硫<br>紅柴油</span><span class="text-[10px] opacity-80 mt-0.5">(0A0301)</span>'
+                : '<span>工業用超低硫<br>紅柴油</span>';
+            b5Btn.innerHTML = isCS
+                ? '<span>B5生化柴油</span><span class="text-[10px] opacity-80 mt-0.5">(0A0701)</span>'
+                : '<span>B5生化柴油</span>';
+            euro5Btn.innerHTML = '<span>歐盟5柴油</span>';
             redBtn.classList.toggle('active', appState.productKey === 'red');
             b5Btn.classList.toggle('active', appState.productKey === 'b5');
+            euro5Btn.classList.toggle('active', appState.productKey === 'euro5');
         }
 
         function selectProduct(key) {
@@ -1362,7 +1405,7 @@
         }
 
         function goToFuelingFromSite() {
-            appState.truckPlate = document.getElementById('truck-plate-input').value.trim();
+            appState.truckPlate = toUpperEnglish(document.getElementById('truck-plate-input').value.trim());
             saveState();
             switchTab('fuel');
         }
@@ -1413,7 +1456,7 @@
         function addNextMachine() {
             const idInput = document.getElementById('machine-id-input');
             const meterInput = document.getElementById('meter-input');
-            const machineId = idInput.value.trim();
+            const machineId = toUpperEnglish(idInput.value.trim());
             const rawVal = parseFloat(meterInput.value);
 
             if (!machineId) {
@@ -2689,16 +2732,16 @@
             document.getElementById('label-size-select').value = appState.labelSize;
             document.getElementById('print-copies-select').value = String(appState.copies);
 
-            const siteInput = document.getElementById('site-code-input');
-            let isComposing = false;
-            siteInput.addEventListener('compositionstart', () => { isComposing = true; });
-            siteInput.addEventListener('compositionend', () => { isComposing = false; handleSiteCodeInput(); });
-            siteInput.addEventListener('input', () => { if (!isComposing) handleSiteCodeInput(); });
-
-            document.getElementById('truck-plate-input').addEventListener('input', (e) => {
-                appState.truckPlate = e.target.value.trim();
+            // 地盤、車牌、機身編號及手動填寫欄英文字母自動轉大寫（不影響中文輸入法，亦不影響 NAS 網址與 API Key 大小寫）
+            bindAutoUppercase(document.getElementById('site-code-input'), () => handleSiteCodeInput());
+            bindAutoUppercase(document.getElementById('truck-plate-input'), (el) => {
+                appState.truckPlate = el.value.trim();
                 saveState();
             });
+            bindAutoUppercase(document.getElementById('machine-id-input'));
+            bindAutoUppercase(document.getElementById('manual-client-input'), () => handleManualSiteChange());
+            bindAutoUppercase(document.getElementById('manual-contract-input'), () => handleManualSiteChange());
+            bindAutoUppercase(document.getElementById('manual-location-input'), () => handleManualSiteChange());
 
             updateSitePreview();
             updateProductButtons();
