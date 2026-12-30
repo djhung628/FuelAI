@@ -848,6 +848,22 @@
             }
             return formatDateYYYYMMDD(new Date());
         }
+
+        function generateDeliveryId(dateObj = new Date()) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            const hh = String(dateObj.getHours()).padStart(2, '0');
+            const mm = String(dateObj.getMinutes()).padStart(2, '0');
+            const ss = String(dateObj.getSeconds()).padStart(2, '0');
+            let rand = '';
+            if (window.crypto && window.crypto.getRandomValues) {
+                const bytes = new Uint8Array(3);
+                window.crypto.getRandomValues(bytes);
+                rand = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('').slice(0, 4).toUpperCase();
+            } else {
+                rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+            }
             return `DLV-${y}${m}${d}-${hh}${mm}${ss}-${rand}`;
         }
 
@@ -1459,11 +1475,11 @@
             container.innerHTML = appState.records.map((r, i) => `
                 <div class="rounded-xl bg-[#222624] border border-[#343b37] p-3 flex items-center justify-between">
                     <div>
-                        <p class="text-sm font-bold text-white">${i + 1}. ${r.id}</p>
-                        <p class="text-[11px] text-gray-400">油錶讀數：${r.meterReading} L · ${r.time}</p>
+                        <p class="text-sm font-bold text-white">${i + 1}. ${escapeHtmlText(r.id)}</p>
+                        <p class="text-[11px] text-gray-400">油錶讀數：${escapeHtmlText(r.meterReading)} L · ${escapeHtmlText(r.time)}</p>
                     </div>
                     <div class="flex items-center gap-2">
-                        <span class="text-sm font-bold text-emerald-400">${r.liters} L</span>
+                        <span class="text-sm font-bold text-emerald-400">${escapeHtmlText(r.liters)} L</span>
                         <button type="button" onclick="deleteRecord(${i})" class="text-xs text-red-400 px-2 py-1 rounded-lg bg-red-500/10">刪除</button>
                     </div>
                 </div>
@@ -1865,31 +1881,6 @@
             saveState();
             renderHistoryList();
             syncPendingQueue({ manual: true });
-        }
-                return `
-                <div class="rounded-xl bg-[#222624] border border-[#343b37] p-3 space-y-2">
-                    <div class="space-y-1">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-1.5 min-w-0">
-                                <span class="text-sm font-bold text-emerald-300 truncate">${escapeHtmlText(h.client || '未填客戶')}</span>
-                                ${syncBadge}
-                            </div>
-                            <span class="text-[11px] text-gray-400 shrink-0">${escapeHtmlText(h.date)}</span>
-                        </div>
-                        <p class="text-xs text-gray-200">${escapeHtmlText(h.location || '—')}</p>
-                        <p class="text-[11px] text-gray-400">${escapeHtmlText(h.product)} · ${escapeHtmlText(h.truckPlate || '—')} · ${(h.records || []).length} 部 · ${escapeHtmlText(h.totalLiters)} L</p>
-                    </div>
-                    <div class="flex items-center gap-2 pt-1 border-t border-[#2e3430]">
-                        <button type="button" onclick="reprintHistoryItem(${i})" class="flex-1 btn-accent !py-1.5 text-xs flex items-center justify-center gap-1">
-                            🖨️ 預覽 / 補印小票
-                        </button>
-                        <button type="button" onclick="deleteHistoryItem(${i})" class="btn-secondary !py-1.5 !px-3 text-xs text-red-400">
-                            刪除
-                        </button>
-                    </div>
-                </div>
-            `;
-            }).join('');
         }
 
         function reprintHistoryItem(idx) {
@@ -2495,7 +2486,7 @@
             const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
             hint.textContent = isIOS
                 ? 'iPhone 用戶如須連接精臣藍牙打印機，請直接使用 Bluefy 開啟並於 Bluefy 設定開啟全螢幕模式。'
-                : '若瀏覽器只顯示「建立捷徑」而非「安裝應用程式」，代表伺服器尚未放置 manifest.json 與 sw.js（或未使用 Chrome 透過 HTTPS 開啟）。';
+                : '若瀏覽器顯示「連線不安全」或只出現「建立捷徑」，代表 SSL 證書未受信任，或網站未放置 manifest.json 與 sw.js。';
         }
 
         async function installPwaApp() {
@@ -2511,7 +2502,7 @@
             const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
             const msg = isIOS
                 ? 'iPhone 系統限制 Safari 獨立 App 唔支援 Web Bluetooth。\n請於 Bluefy 瀏覽器將本頁加入書籤並開啟全螢幕模式使用。'
-                : 'Android Chrome 要出現「安裝應用程式」（而唔係桌面捷徑），須符合以下條件：\n1. 以 HTTPS 網址開啟（如 Vercel）\n2. 網站根目錄放置 manifest.json、圖示及 sw.js\n3. 使用 Android Chrome（非微信／WhatsApp 內置瀏覽器）開啟。';
+                : 'Android Chrome 要出現「安裝應用程式」（而唔係桌面捷徑），須同時符合以下條件：\n1. HTTPS 連線必須「安全」（不可有「連線不安全」證書警告）\n2. 網站根目錄放置 manifest.json、圖示及 sw.js\n3. 使用 Android Chrome（非微信／WhatsApp 內置瀏覽器）開啟。';
             showModal('安裝為應用程式說明', msg);
         }
 
