@@ -5,7 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="FuelAI">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f1110">
+    <link id="pwa-manifest-link" rel="manifest" href="./manifest.json">
+    <link id="pwa-icon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23059669'/%3E%3Cpath d='M120 392h176M148 392V148a28 28 0 0128-28h88a28 28 0 0128 28v244M204 176h28M204 232h28M292 204h28a28 28 0 0128 28v104a28 28 0 0028 28v-56l-28-42' fill='none' stroke='%23ffffff' stroke-width='26' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <title>FuelAI 柴油入油與列印系統</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
@@ -104,6 +108,7 @@
             color: var(--text-primary);
             font-size: 16px;
             font-weight: 600;
+            text-transform: none;
             outline: none;
             transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
@@ -382,11 +387,11 @@
                     <div class="grid grid-cols-2 gap-2.5">
                         <div>
                             <label class="field-label">地盤代碼 / 客戶 地點</label>
-                            <input id="site-code-input" type="text" class="field-input uppercase" placeholder="如 BJZ 或 聯創 東涌" autocomplete="off">
+                            <input id="site-code-input" type="text" class="field-input" placeholder="如 BJZ 或 聯創 東涌" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
                         </div>
                         <div>
                             <label class="field-label">交貨車牌</label>
-                            <input id="truck-plate-input" type="text" class="field-input uppercase" placeholder="如 XV8631" autocomplete="off">
+                            <input id="truck-plate-input" type="text" class="field-input" placeholder="如 XV8631" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
                         </div>
                     </div>
 
@@ -402,15 +407,15 @@
                     <div id="manual-site-fields" class="hidden space-y-2.5 pt-2 border-t border-[#2e3430]">
                         <div>
                             <label class="field-label">客戶名稱</label>
-                            <input id="manual-client-input" type="text" class="field-input" placeholder="如：中國建築 或 聯創" oninput="handleManualSiteChange()">
+                            <input id="manual-client-input" type="text" class="field-input" placeholder="如：中國建築 或 聯創" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="handleManualSiteChange()">
                         </div>
                         <div>
                             <label class="field-label">合約編號（選填）</label>
-                            <input id="manual-contract-input" type="text" class="field-input" placeholder="中建預設 DCP/GEN/27010/00" oninput="handleManualSiteChange()">
+                            <input id="manual-contract-input" type="text" class="field-input" placeholder="中建預設 DCP/GEN/27010/00" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="handleManualSiteChange()">
                         </div>
                         <div>
                             <label class="field-label">地點 / 項目名稱</label>
-                            <input id="manual-location-input" type="text" class="field-input" placeholder="如：東涌 或 啟德新急症室醫院" oninput="handleManualSiteChange()">
+                            <input id="manual-location-input" type="text" class="field-input" placeholder="如：東涌 或 啟德新急症室醫院" autocapitalize="off" autocorrect="off" spellcheck="false" oninput="handleManualSiteChange()">
                         </div>
                     </div>
 
@@ -466,7 +471,7 @@
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="field-label">機身編號</label>
-                            <input id="machine-id-input" type="text" class="field-input" placeholder="如：發電機01" autocomplete="off">
+                            <input id="machine-id-input" type="text" class="field-input" placeholder="如：發電機01" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
                         </div>
                         <div>
                             <label id="meter-label" class="field-label">實際入油量 (L)</label>
@@ -698,8 +703,24 @@
                         <input id="setting-nas-api-key" type="password" class="field-input !py-2 !text-sm flex-1 min-w-0" placeholder="請輸入 x-api-key 密鑰" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
                         <button type="button" id="btn-toggle-api-key" onclick="toggleApiKeyVisibility()" aria-pressed="false" aria-label="顯示或隱藏同步密鑰" class="btn-secondary !py-2 !px-2.5 text-xs shrink-0">顯示</button>
                     </div>
-                    <p class="text-[10.5px] text-gray-400 mt-1 leading-snug">密鑰僅儲存於本機 localStorage；留空或離線時仍可封存並保留在待同步佇列。</p>
+                    <p class="text-[10.5px] text-gray-400 mt-1 leading-snug">密鑰僅儲存於本機 localStorage；請注意大小寫，留空或離線時仍會保留在待同步佇列。</p>
                 </div>
+                <div class="flex gap-1.5">
+                    <button type="button" id="btn-test-nas" onclick="testNasConnection()" class="flex-1 btn-secondary !py-2 text-xs text-emerald-300 border-emerald-600/40">
+                        🔍 測試 NAS 連線
+                    </button>
+                    <button type="button" onclick="openNasUrlInBrowser()" class="btn-secondary !py-2 !px-2.5 text-xs">
+                        開啟網址查憑證
+                    </button>
+                </div>
+                <p id="nas-test-result" class="hidden text-[11px] rounded-lg px-2.5 py-2 leading-snug whitespace-pre-line"></p>
+            </div>
+            <div id="pwa-install-section" class="pt-2 border-t border-[#2e3430] space-y-2">
+                <p class="text-xs font-bold text-emerald-400">📲 安裝為手機／桌面應用程式</p>
+                <button type="button" id="btn-install-pwa" onclick="installPwaApp()" class="w-full btn-secondary !py-2 text-xs text-white">
+                    檢查安裝狀態中...
+                </button>
+                <p id="pwa-install-hint" class="text-[10.5px] text-gray-400 leading-snug"></p>
             </div>
             <div class="grid grid-cols-2 gap-2 pt-1">
                 <button type="button" onclick="closeSettingsModal()" class="btn-secondary text-sm">取消</button>
@@ -818,21 +839,15 @@
             return `${y}-${m}-${d}`;
         }
 
-        function generateDeliveryId(dateObj = new Date()) {
-            const y = dateObj.getFullYear();
-            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-            const d = String(dateObj.getDate()).padStart(2, '0');
-            const hh = String(dateObj.getHours()).padStart(2, '0');
-            const mm = String(dateObj.getMinutes()).padStart(2, '0');
-            const ss = String(dateObj.getSeconds()).padStart(2, '0');
-            let rand = '';
-            if (window.crypto && window.crypto.getRandomValues) {
-                const bytes = new Uint8Array(3);
-                window.crypto.getRandomValues(bytes);
-                rand = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('').slice(0, 4).toUpperCase();
-            } else {
-                rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+        function convertDDMMYYYYToYYYYMMDD(dateStr) {
+            const s = String(dateStr || '').trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+            const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            if (m) {
+                return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
             }
+            return formatDateYYYYMMDD(new Date());
+        }
             return `DLV-${y}${m}${d}-${hh}${mm}${ss}-${rand}`;
         }
 
@@ -1329,7 +1344,7 @@
         }
 
         function goToFuelingFromSite() {
-            appState.truckPlate = document.getElementById('truck-plate-input').value.trim().toUpperCase();
+            appState.truckPlate = document.getElementById('truck-plate-input').value.trim();
             saveState();
             switchTab('fuel');
         }
@@ -1539,6 +1554,7 @@
                 const bodyObj = { ...payload, syncedAt: new Date().toISOString() };
                 const res = await fetch(syncUrl, {
                     method: 'POST',
+                    mode: 'cors',
                     headers: {
                         'Content-Type': 'application/json',
                         'x-api-key': apiKey
@@ -1549,28 +1565,115 @@
                 if (!res.ok) {
                     let serverErr = '';
                     try {
-                        const j = await res.json();
-                        if (j && j.error) serverErr = j.error;
+                        const txt = await res.text();
+                        if (txt) {
+                            try {
+                                const j = JSON.parse(txt);
+                                serverErr = (j && (j.error || j.message)) ? String(j.error || j.message) : txt.slice(0, 120);
+                            } catch (_) {
+                                serverErr = txt.replace(/<[^>]+>/g, ' ').trim().slice(0, 120);
+                            }
+                        }
                     } catch (_) {}
-                    const err = new Error(serverErr ? `HTTP ${res.status}：${serverErr}` : `HTTP ${res.status} 同步失敗`);
+                    const authHint = (res.status === 401 || res.status === 403) ? '（API Key 不正確或未獲授權，請核對大小寫）' : '';
+                    const err = new Error(serverErr ? `HTTP ${res.status}${authHint}：${serverErr}` : `HTTP ${res.status}${authHint} 同步失敗`);
                     err.statusCode = res.status;
                     throw err;
                 }
                 return { ok: true, syncedAt: bodyObj.syncedAt };
             } catch (err) {
                 if (err && err.name === 'AbortError') {
-                    const timeoutErr = new Error('連線逾時（15秒），已保留待補傳');
+                    const timeoutErr = new Error('連線逾時（15秒），NAS 未回應（請檢查 8443 埠或服務狀態）');
                     timeoutErr.isNetwork = true;
                     throw timeoutErr;
                 }
                 if (err && !err.statusCode) {
-                    const netErr = new Error('網絡無法連線至 NAS，已保留待補傳');
+                    const rawDetail = err.message ? ` [${err.message}]` : '';
+                    const netErr = new Error(`無法連線至 NAS${rawDetail}（常見原因：NAS 未開啟 CORS 標頭、8443 SSL 憑證不受信任或服務未啟動）`);
                     netErr.isNetwork = true;
                     throw netErr;
                 }
                 throw err;
             } finally {
                 clearTimeout(timer);
+            }
+        }
+
+        function openNasUrlInBrowser() {
+            const urlInput = document.getElementById('setting-nas-url');
+            const targetUrl = (urlInput ? urlInput.value.trim() : '') || appState.nasSyncUrl || DEFAULT_NAS_SYNC_URL;
+            if (!/^https?:\/\//i.test(targetUrl)) {
+                showModal('網址格式錯誤', '請輸入以 https:// 開頭的 NAS 同步網址。');
+                return;
+            }
+            window.open(targetUrl, '_blank', 'noopener');
+        }
+
+        async function testNasConnection() {
+            const resultEl = document.getElementById('nas-test-result');
+            const btn = document.getElementById('btn-test-nas');
+            const syncUrl = (document.getElementById('setting-nas-url').value || '').trim() || DEFAULT_NAS_SYNC_URL;
+            const apiKey = (document.getElementById('setting-nas-api-key').value || '').trim();
+
+            const setResult = (type, msg) => {
+                resultEl.classList.remove('hidden');
+                if (type === 'ok') {
+                    resultEl.className = 'text-[11px] rounded-lg px-2.5 py-2 leading-snug whitespace-pre-line bg-emerald-950/60 border border-emerald-600/50 text-emerald-200';
+                } else if (type === 'warn') {
+                    resultEl.className = 'text-[11px] rounded-lg px-2.5 py-2 leading-snug whitespace-pre-line bg-amber-950/60 border border-amber-500/50 text-amber-200';
+                } else {
+                    resultEl.className = 'text-[11px] rounded-lg px-2.5 py-2 leading-snug whitespace-pre-line bg-red-950/60 border border-red-500/50 text-red-200';
+                }
+                resultEl.textContent = msg;
+            };
+
+            if (!/^https?:\/\//i.test(syncUrl)) {
+                setResult('err', '❌ 網址格式不正確，須以 https:// 開頭。');
+                return;
+            }
+            if (!apiKey) {
+                setResult('warn', '⚠️ 請先輸入同步密鑰 (API Key) 再進行測試。');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = '測試中...';
+            setResult('warn', `⏳ 正在測試連線至：\n${syncUrl}`);
+
+            const healthUrl = /\/api\/sync\/?$/i.test(syncUrl)
+                ? syncUrl.replace(/\/api\/sync\/?$/i, '/api/health')
+                : syncUrl;
+
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10000);
+            try {
+                const res = await fetch(healthUrl, {
+                    method: 'GET',
+                    mode: 'cors',
+                    headers: { 'x-api-key': apiKey },
+                    signal: controller.signal
+                });
+                const txt = await res.text().catch(() => '');
+                const shortTxt = txt.replace(/<[^>]+>/g, ' ').trim().slice(0, 100);
+                if (res.ok) {
+                    setResult('ok', `✅ 成功連通 NAS（HTTP ${res.status}）！\nHTTPS 憑證與 CORS 均正常，請按「儲存設定」並到「歷史記錄」按同步。`);
+                } else if (res.status === 401 || res.status === 403) {
+                    setResult('err', `❌ 已連通 NAS，但 API Key 驗證失敗（HTTP ${res.status}）${shortTxt ? `\n回應：${shortTxt}` : ''}\n請核對密鑰大小寫及前後有無多餘空格。`);
+                } else if (res.status === 404 || res.status === 405) {
+                    setResult('ok', `✅ 已連通 NAS（HTTPS 與 CORS 通過，檢測路徑回應 HTTP ${res.status}）。\n請按「儲存設定」，再於「歷史記錄」按「☁️ 同步」測試實際寫入。`);
+                } else {
+                    setResult('err', `❌ NAS 伺服器回應錯誤（HTTP ${res.status}）${shortTxt ? `\n回應：${shortTxt}` : ''}`);
+                }
+            } catch (err) {
+                if (err && err.name === 'AbortError') {
+                    setResult('err', '❌ 連線逾時（10秒）。請確認公司 NAS 已開機、服務運行中且路由器已轉發 8443 埠。');
+                } else {
+                    setResult('err', `❌ 瀏覽器無法連線（${err && err.message ? err.message : '網路/CORS 錯誤'}）。\n請檢查：\n1. NAS 後端／反向代理是否已加 CORS（允許 ${location.origin} 及 x-api-key 標頭）\n2. 點右側「開啟網址查憑證」確認 :8443 憑證正常無警告`);
+                }
+            } finally {
+                clearTimeout(timer);
+                btn.disabled = false;
+                btn.textContent = '🔍 測試 NAS 連線';
             }
         }
 
@@ -1698,7 +1801,71 @@
                     syncBadge = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">⏳ 未同步</span>';
                 } else if (h.syncStatus === 'synced') {
                     syncBadge = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">✓ 已同步</span>';
+                } else {
+                    syncBadge = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-600/30 text-gray-300 border border-gray-500/30">未傳送</span>';
                 }
+                const syncBtnHtml = h.syncStatus !== 'synced'
+                    ? `<button type="button" onclick="syncHistoryItemToNas(${i})" class="btn-primary !py-1.5 !px-2.5 text-xs">☁️ 同步</button>`
+                    : '';
+                return `
+                <div class="rounded-xl bg-[#222624] border border-[#343b37] p-3 space-y-2">
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="text-sm font-bold text-emerald-300 truncate">${escapeHtmlText(h.client || '未填客戶')}</span>
+                                ${syncBadge}
+                            </div>
+                            <span class="text-[11px] text-gray-400 shrink-0">${escapeHtmlText(h.date)}</span>
+                        </div>
+                        <p class="text-xs text-gray-200">${escapeHtmlText(h.location || '—')}</p>
+                        <p class="text-[11px] text-gray-400">${escapeHtmlText(h.product)} · ${escapeHtmlText(h.truckPlate || '—')} · ${(h.records || []).length} 部 · ${escapeHtmlText(h.totalLiters)} L</p>
+                    </div>
+                    <div class="flex items-center gap-2 pt-1 border-t border-[#2e3430]">
+                        <button type="button" onclick="reprintHistoryItem(${i})" class="flex-1 btn-accent !py-1.5 text-xs flex items-center justify-center gap-1">
+                            🖨️ 預覽 / 補印小票
+                        </button>
+                        ${syncBtnHtml}
+                        <button type="button" onclick="deleteHistoryItem(${i})" class="btn-secondary !py-1.5 !px-3 text-xs text-red-400">
+                            刪除
+                        </button>
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+
+        function syncHistoryItemToNas(idx) {
+            const h = appState.history[idx];
+            if (!h) return;
+            if (!h.deliveryId) {
+                h.deliveryId = generateDeliveryId(new Date());
+            }
+            if (!Array.isArray(appState.pendingSyncQueue)) {
+                appState.pendingSyncQueue = [];
+            }
+            const exists = appState.pendingSyncQueue.some(q => q && q.deliveryId === h.deliveryId);
+            if (!exists) {
+                const recs = Array.isArray(h.records) ? h.records.map(r => ({ ...r })) : [];
+                appState.pendingSyncQueue.push({
+                    deliveryId: h.deliveryId,
+                    syncedAt: new Date().toISOString(),
+                    date: convertDDMMYYYYToYYYYMMDD(h.date),
+                    client: h.client || h.siteCode || h.location || '未填客戶',
+                    contract: h.contract || '',
+                    location: h.location || '',
+                    siteCode: h.siteCode || '',
+                    truckPlate: h.truckPlate || '',
+                    product: h.product || '',
+                    totalLiters: h.totalLiters != null ? h.totalLiters : getTotalLiters(recs),
+                    machineCount: recs.length,
+                    records: recs
+                });
+            }
+            h.syncStatus = 'pending';
+            saveState();
+            renderHistoryList();
+            syncPendingQueue({ manual: true });
+        }
                 return `
                 <div class="rounded-xl bg-[#222624] border border-[#343b37] p-3 space-y-2">
                     <div class="space-y-1">
@@ -2261,12 +2428,18 @@
             document.getElementById('setting-nas-url').value = appState.nasSyncUrl || DEFAULT_NAS_SYNC_URL;
             const keyInput = document.getElementById('setting-nas-api-key');
             const toggleBtn = document.getElementById('btn-toggle-api-key');
+            const testResultEl = document.getElementById('nas-test-result');
             keyInput.value = appState.nasApiKey || '';
             keyInput.type = 'password';
             if (toggleBtn) {
                 toggleBtn.textContent = '顯示';
                 toggleBtn.setAttribute('aria-pressed', 'false');
             }
+            if (testResultEl) {
+                testResultEl.classList.add('hidden');
+                testResultEl.textContent = '';
+            }
+            updatePwaInstallUI();
             document.getElementById('settings-modal').classList.remove('hidden');
         }
 
@@ -2285,15 +2458,165 @@
             closeSettingsModal();
             updateSyncUI();
             if (appState.pendingSyncQueue.length > 0 && appState.nasApiKey) {
-                syncPendingQueue({ silent: true });
+                syncPendingQueue({ manual: true });
             }
         }
 
         // ============================================================
-        // 6. 初始化與 Bluefy 鍵盤防推高歸位修正
+        // 6. PWA 應用程式安裝支援 (Manifest + Service Worker)
+        // ============================================================
+        let deferredInstallPrompt = null;
+
+        function isStandaloneApp() {
+            return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        }
+
+        function updatePwaInstallUI() {
+            const btn = document.getElementById('btn-install-pwa');
+            const hint = document.getElementById('pwa-install-hint');
+            if (!btn || !hint) return;
+
+            if (isStandaloneApp()) {
+                btn.textContent = '✅ 已以獨立應用程式模式運行';
+                btn.disabled = true;
+                hint.textContent = '目前正以全螢幕 App 模式執行。';
+                return;
+            }
+            if (deferredInstallPrompt) {
+                btn.textContent = '📲 立即安裝 FuelAI 為應用程式';
+                btn.disabled = false;
+                btn.className = 'w-full btn-primary !py-2 text-xs';
+                hint.textContent = '支援安裝為獨立應用程式（無瀏覽器網址列）。';
+                return;
+            }
+            btn.disabled = false;
+            btn.className = 'w-full btn-secondary !py-2 text-xs text-gray-200';
+            btn.textContent = '查看安裝方式說明';
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+            hint.textContent = isIOS
+                ? 'iPhone 用戶如須連接精臣藍牙打印機，請直接使用 Bluefy 開啟並於 Bluefy 設定開啟全螢幕模式。'
+                : '若瀏覽器只顯示「建立捷徑」而非「安裝應用程式」，代表伺服器尚未放置 manifest.json 與 sw.js（或未使用 Chrome 透過 HTTPS 開啟）。';
+        }
+
+        async function installPwaApp() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                try {
+                    await deferredInstallPrompt.userChoice;
+                } catch (_) {}
+                deferredInstallPrompt = null;
+                updatePwaInstallUI();
+                return;
+            }
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+            const msg = isIOS
+                ? 'iPhone 系統限制 Safari 獨立 App 唔支援 Web Bluetooth。\n請於 Bluefy 瀏覽器將本頁加入書籤並開啟全螢幕模式使用。'
+                : 'Android Chrome 要出現「安裝應用程式」（而唔係桌面捷徑），須符合以下條件：\n1. 以 HTTPS 網址開啟（如 Vercel）\n2. 網站根目錄放置 manifest.json、圖示及 sw.js\n3. 使用 Android Chrome（非微信／WhatsApp 內置瀏覽器）開啟。';
+            showModal('安裝為應用程式說明', msg);
+        }
+
+        function createPwaIconBlobUrl(size) {
+            return new Promise((resolve) => {
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = size;
+                    c.height = size;
+                    const ctx = c.getContext('2d');
+                    const r = Math.round(size * 0.22);
+                    const grad = ctx.createLinearGradient(0, 0, size, size);
+                    grad.addColorStop(0, '#10b981');
+                    grad.addColorStop(1, '#0f766e');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.moveTo(r, 0);
+                    ctx.lineTo(size - r, 0);
+                    ctx.quadraticCurveTo(size, 0, size, r);
+                    ctx.lineTo(size, size - r);
+                    ctx.quadraticCurveTo(size, size, size - r, size);
+                    ctx.lineTo(r, size);
+                    ctx.quadraticCurveTo(0, size, 0, size - r);
+                    ctx.lineTo(0, r);
+                    ctx.quadraticCurveTo(0, 0, r, 0);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = `800 ${Math.round(size * 0.24)}px "Inter", sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('FuelAI', size / 2, size / 2);
+                    c.toBlob((blob) => resolve(blob ? URL.createObjectURL(blob) : ''), 'image/png');
+                } catch (_) {
+                    resolve('');
+                }
+            });
+        }
+
+        async function initPwaSupport() {
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                updatePwaInstallUI();
+            });
+            window.addEventListener('appinstalled', () => {
+                deferredInstallPrompt = null;
+                updatePwaInstallUI();
+            });
+
+            // 檢查伺服器是否已部署 manifest.json；如未部署則動態注入後備 Manifest
+            let hasServerManifest = false;
+            if (location.protocol === 'https:' || location.hostname === 'localhost') {
+                try {
+                    const resp = await fetch('./manifest.json', { cache: 'no-store' });
+                    if (resp.ok) hasServerManifest = true;
+                } catch (_) {}
+            }
+
+            if (!hasServerManifest) {
+                try {
+                    const [icon192, icon512] = await Promise.all([
+                        createPwaIconBlobUrl(192),
+                        createPwaIconBlobUrl(512)
+                    ]);
+                    const icons = [];
+                    if (icon192) icons.push({ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' });
+                    if (icon512) icons.push({ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' });
+                    const manifestObj = {
+                        id: location.pathname || '/',
+                        name: 'FuelAI 柴油入油與列印系統',
+                        short_name: 'FuelAI',
+                        start_url: location.href,
+                        scope: './',
+                        display: 'standalone',
+                        orientation: 'portrait',
+                        background_color: '#0f1110',
+                        theme_color: '#0f1110',
+                        icons
+                    };
+                    const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                    const linkEl = document.getElementById('pwa-manifest-link');
+                    if (linkEl) linkEl.setAttribute('href', URL.createObjectURL(manifestBlob));
+                } catch (_) {}
+            }
+
+            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+                try {
+                    const swCheck = await fetch('./sw.js', { cache: 'no-store' });
+                    if (swCheck.ok) {
+                        await navigator.serviceWorker.register('./sw.js', { scope: './' });
+                    }
+                } catch (_) {}
+            }
+
+            updatePwaInstallUI();
+        }
+
+        // ============================================================
+        // 7. 初始化與 Bluefy 鍵盤防推高歸位修正
         // ============================================================
         window.addEventListener('DOMContentLoaded', () => {
             loadState();
+            initPwaSupport();
 
             document.getElementById('site-code-input').value = appState.siteCode;
             document.getElementById('truck-plate-input').value = appState.truckPlate;
@@ -2310,7 +2633,7 @@
             siteInput.addEventListener('input', () => { if (!isComposing) handleSiteCodeInput(); });
 
             document.getElementById('truck-plate-input').addEventListener('input', (e) => {
-                appState.truckPlate = e.target.value.trim().toUpperCase();
+                appState.truckPlate = e.target.value.trim();
                 saveState();
             });
 
