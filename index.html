@@ -757,8 +757,7 @@
         };
 
         const DEFAULT_SITES = {
-            // 房屋 / 建築項目
-            'BJZ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '啟德新急症室醫院(Site B)' },
+            // 房屋公司項目
             'BJM': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '重建九龍仔游泳池' },
             'BLA': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '西鐵錦上路站第一期物業發展' },
             'BLJ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '設計及建造缸瓦甫警察訓練設施' },
@@ -781,7 +780,7 @@
             'BMO': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '東涌第46區公營房屋發展項目' },
             'BMP': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '香港故宮文化博物館交通改善工程' },
             'BMS': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '沙田火炭穗輝工廠大廈公營房屋發展計劃（合約20240551）' },
-            'BMT': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '荃灣寶豐路地段427號住宅發展項目' },
+            'BMT': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '荃灣寶豐路地段第427號住宅發展項目' },
             'BMW': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '古洞29區' },
             'BMX': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '香港大學明德村學生宿舍改造項目' },
             'ECD': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '尖沙咀天文台總部副樓興建工程' },
@@ -796,6 +795,7 @@
             'FFK': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '洪水橋淨水設施地基工程(基)' },
             'FFL': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '沙嶺數據產業園前期工程(基)' },
             'FFM': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '1701基礎工程二期(基)' },
+            'FFN': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '古洞 河上鄉路' },
             'FFO': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '香港綜合廢物管理設施第二期 I PARK 2' },
             'FFP': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '深水埗 澤安道' },
 
@@ -803,17 +803,23 @@
             'CED': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '搬遷沙田污水處理廠往岩洞 – 主體岩洞建造工程' },
             'CEP': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '元朗防洪壩及明渠改善計劃' },
             'CEQ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '安達臣道石礦場聯用岩洞發展' },
-            'CER': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '搬遷沙田污水處理廠往岩洞—附屬建築物、岩洞通風系統及相關工程' },
-            'CES1': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '新界西堆填區擴建計劃' },
+            'CER': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '搬遷沙田污水處理廠往岩洞–附屬建築物、岩洞通風系統及相關工程' },
+            'CES1': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '新界西堆填區擴建計劃 (稔灣 西湖)' },
             'CET': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '小蠔灣車廠物業發展-小蠔灣站及相關建造工程' },
             'CEU': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '寶豐路擴建及改善工程' },
             'CEW': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '古洞北新發展區餘下工程-粉嶺公路(古洞段)改善工程及相關工程' },
             'CEY': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '匡湖居至西貢市之間的西貢公路分隔車道工程' },
             'CEZ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '洪水橋淨水設施第1期-土木工程' },
+            'CFC': { client: 'HKELP 中建聯營', contract: CHINA_STATE_CONTRACT, location: '香港綜合廢物管理設施第二期（I·PARK2，屯門曾咀）' },
 
-            // 新增 / 網上臨時編號項目
-            '新增-01': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '古洞（曾豪傑跟進）' },
-            '網上-01': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '香港綜合廢物管理設施第二期（I·PARK2，屯門曾咀）' },
+            // 中建國際醫療項目
+            'BJZ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '啟德新急症醫院(Site B)' },
+            'BLL': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '九龍聖母醫院重建項目' },
+            'BLV': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '威爾斯親王醫院重建計劃第二期(第1階段)' },
+            'BLW': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '啟德新急症醫院(Site A)' },
+            'BLY': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '香港葛量洪醫院重建(第1期)' },
+
+            // 網上臨時編號項目
             '網上-02': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '青衣先進建造業產業大樓（香港首個BOT項目）' },
             '網上-04': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '西貢安達臣道石礦場消防局暨救護站、部門宿舍及設施（SSP504）' },
 
@@ -825,7 +831,8 @@
         };
 
         function isChinaStateClient(name) {
-            return String(name || '').includes('中國建築');
+            const s = String(name || '');
+            return s.includes('中國建築') || s.includes('中建聯營');
         }
 
         function formatProductDisplay(productKey, clientName) {
