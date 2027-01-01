@@ -253,15 +253,15 @@
         .receipt-kv-row {
             display: flex;
             align-items: flex-start;
-            font-size: 13.5px;
-            font-weight: 600;
+            font-size: 14.5px;
+            font-weight: 700;
             line-height: 1.32;
             color: #111111;
         }
 
         .receipt-kv-label {
             flex-shrink: 0;
-            width: 58px;
+            width: 62px;
             display: inline-flex;
             justify-content: space-between;
             text-align: justify;
@@ -281,15 +281,15 @@
         .receipt-summary-row {
             display: flex;
             align-items: baseline;
-            font-size: 12.5px;
-            font-weight: 600;
+            font-size: 14px;
+            font-weight: 700;
             color: #111111;
-            line-height: 1.32;
+            line-height: 1.34;
         }
 
         .receipt-summary-label {
             flex-shrink: 0;
-            width: 82px;
+            width: 90px;
             display: inline-flex;
             justify-content: space-between;
         }
@@ -2548,12 +2548,9 @@
             ctx.fillStyle = '#000000';
             ctx.textBaseline = 'top';
 
-            const padX = W >= 460 ? 18 : 15;
+            const isCompactWidth = W < 460;
+            const padX = isCompactWidth ? 15 : 18;
             const totalPages = getTotalPages(data.records.length);
-            const labelW = 92;
-            const colonX = padX + labelW;
-            const valX = colonX + 18;
-            const valMaxW = W - valX - padX;
 
             const rows = [
                 { k: '客戶', v: data.client || '—' },
@@ -2564,46 +2561,85 @@
                 { k: '交貨日期', v: data.date }
             ];
 
-            let y = 12;
-            const rowGap = rows.length >= 6 ? 27 : 31;
-            ctx.font = '600 22px "Noto Sans TC", "Inter", sans-serif';
+            // 先預估地點是否真的超長需要換第 2 行，決定最清晰的大字級與行距
+            const baseBodyFont = isCompactWidth ? 22 : 24;
+            const baseLabelW = Math.round(baseBodyFont * 4.25);
+            const baseValMaxW = W - (padX + baseLabelW + Math.round(baseBodyFont * 0.82)) - padX;
+            ctx.font = `700 ${baseBodyFont}px "Noto Sans TC", "Inter", sans-serif`;
+            const locText = data.location || '—';
+            const needWrapLoc = ctx.measureText(locText).width > baseValMaxW * 1.24;
+            const totalLines = rows.length + (needWrapLoc ? 1 : 0);
 
+            let titleFont, bodyFont, sumFont;
+            if (totalLines <= 5) {
+                titleFont = isCompactWidth ? 25 : 27;
+                bodyFont = isCompactWidth ? 23 : 25;
+                sumFont = isCompactWidth ? 23 : 25;
+            } else if (totalLines === 6) {
+                titleFont = isCompactWidth ? 24 : 26;
+                bodyFont = isCompactWidth ? 22 : 24;
+                sumFont = isCompactWidth ? 22 : 24;
+            } else {
+                titleFont = isCompactWidth ? 22 : 24;
+                bodyFont = isCompactWidth ? 20 : 22;
+                sumFont = isCompactWidth ? 21 : 23;
+            }
+
+            const labelW = Math.round(bodyFont * 4.25);
+            const colonX = padX + labelW;
+            const valX = colonX + Math.round(bodyFont * 0.82);
+            const valMaxW = W - valX - padX;
+
+            // 若字體縮小後地點實際只需 1 行，改以實際行數分配行距避免留白
+            ctx.font = `700 ${bodyFont}px "Noto Sans TC", "Inter", sans-serif`;
+            const wrappedLocLines = needWrapLoc ? wrapTextLines(ctx, locText, valMaxW).slice(0, 2) : [locText];
+            const actualLines = rows.length + (wrappedLocLines.length > 1 ? 1 : 0);
+
+            const bottomReserve = sumFont >= 25 ? 86 : 82;
+            const lineY = H - bottomReserve;
+            const topStartY = 10;
+            const availTopH = lineY - 6 - topStartY;
+            const rowGap = Math.min(actualLines <= 5 ? 40 : 35, Math.floor(availTopH / actualLines));
+            const wrapStep = Math.round(bodyFont * 1.1);
+
+            let y = topStartY;
             rows.forEach((r, idx) => {
-                if (idx === 0) ctx.font = '700 23px "Noto Sans TC", "Inter", sans-serif';
-                else ctx.font = '600 21px "Noto Sans TC", "Inter", sans-serif';
+                const fSize = idx === 0 ? titleFont : bodyFont;
+                ctx.font = `700 ${fSize}px "Noto Sans TC", "Inter", sans-serif`;
 
                 drawJustifiedLabel(ctx, r.k, padX, y, labelW);
                 ctx.fillText('：', colonX, y);
 
-                if (r.wrap) {
-                    const lines = wrapTextLines(ctx, r.v, valMaxW).slice(0, 2);
-                    lines.forEach((ln, li) => {
-                        ctx.fillText(ln, valX, y + li * 23);
+                if (r.wrap && wrappedLocLines.length > 1) {
+                    wrappedLocLines.forEach((ln, li) => {
+                        ctx.fillText(ln, valX, y + li * wrapStep, valMaxW);
                     });
-                    y += lines.length > 1 ? rowGap + 18 : rowGap;
+                    y += rowGap + wrapStep;
                 } else {
                     ctx.fillText(r.v, valX, y, valMaxW);
                     y += rowGap;
                 }
             });
 
-            // 分隔線
-            const lineY = Math.min(H - 72, Math.max(y + 4, H - 78));
-            ctx.fillRect(padX, lineY, W - padX * 2, 2);
+            // 分隔線（加粗 2px）
+            const finalLineY = Math.max(lineY, y + 3);
+            ctx.fillRect(padX, finalLineY, W - padX * 2, 2);
 
-            // 下方總數
-            ctx.font = '600 20px "Noto Sans TC", "Inter", sans-serif';
-            const sumLabelW = 122;
+            // 下方總數（加粗放大，與明細頁同樣清晰醒目）
+            ctx.font = `700 ${sumFont}px "Noto Sans TC", "Inter", sans-serif`;
+            const sumLabelW = Math.round(sumFont * 6.15);
             const sumColonX = padX + sumLabelW;
+            const sumLine1Y = finalLineY + 11;
+            const sumLine2Y = finalLineY + 11 + Math.round(sumFont * 1.38);
 
-            drawJustifiedLabel(ctx, '本次入油數量', padX, lineY + 11, sumLabelW);
-            ctx.fillText(`：${data.totalLiters} 公升`, sumColonX, lineY + 11);
+            drawJustifiedLabel(ctx, '本次入油數量', padX, sumLine1Y, sumLabelW);
+            ctx.fillText(`：${data.totalLiters} 公升`, sumColonX, sumLine1Y, W - sumColonX - padX);
 
-            drawJustifiedLabel(ctx, '入油機械數量', padX, lineY + 38, sumLabelW);
-            ctx.fillText(`：${data.records.length} 部`, sumColonX, lineY + 38);
+            drawJustifiedLabel(ctx, '入油機械數量', padX, sumLine2Y, sumLabelW);
+            ctx.fillText(`：${data.records.length} 部`, sumColonX, sumLine2Y, W - sumColonX - padX - 110);
 
             // 頁碼
-            ctx.font = '600 15px "Noto Sans TC", "Inter", sans-serif';
+            ctx.font = '700 15px "Noto Sans TC", "Inter", sans-serif';
             ctx.textAlign = 'right';
             ctx.fillText(`第 1 頁 / 共 ${totalPages} 頁`, W - padX, H - 24);
             ctx.textAlign = 'left';
