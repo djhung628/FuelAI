@@ -2632,16 +2632,18 @@
             const isDouble = chunk.length > 7;
             const isCompactWidth = W < 460;
 
-            // 左右安全留白（22px ≈ 2.75mm），避免熱感紙進紙偏移造成兩邊貼邊或截字
-            const padX = isCompactWidth ? 18 : 22;
-            const padTop = 14;
-            const headerFontSize = isDouble ? (isCompactWidth ? 15 : 16) : 19;
-            const headerLineY = padTop + (isDouble ? 22 : 25);
-            const footerLineY = H - 32;
-            const footerY = H - 25;
-            const rowStartY = headerLineY + 9;
-            const maxRowsInCol = isDouble ? 7 : Math.max(1, chunk.length);
-            const availRowH = footerLineY - 4 - rowStartY;
+            // 左右安全留白（18px ≈ 2.25mm，與第 1 頁對齊），同時讓雙欄字體更大更清晰
+            const padX = isCompactWidth ? 15 : 18;
+            const padTop = 10;
+            const maxRowsInCol = isDouble ? Math.ceil(chunk.length / 2) : Math.max(1, chunk.length);
+            const headerFontSize = isDouble
+                ? (isCompactWidth ? 16.5 : (maxRowsInCol <= 5 ? 19.5 : 18.5))
+                : (isCompactWidth ? 19 : 21);
+            const headerLineY = padTop + Math.round(headerFontSize) + 6;
+            const footerLineY = H - 28;
+            const footerY = H - 22;
+            const rowStartY = headerLineY + (maxRowsInCol <= 5 ? 10 : 7);
+            const availRowH = footerLineY - 3 - rowStartY;
 
             // 全寬標題底線與底部頁碼分隔線，形成整齊清爽的表格式版面
             ctx.fillRect(padX, headerLineY, W - padX * 2, 2);
@@ -2654,21 +2656,27 @@
                 ctx.fillText('數量(L)', colX + colW, padTop);
                 ctx.textAlign = 'left';
 
-                const fontSize = isDouble
-                    ? (isCompactWidth ? 15.5 : 17)
-                    : (items.length <= 5 ? 23 : 20);
-                const rowStep = isDouble
-                    ? Math.floor(availRowH / maxRowsInCol)
-                    : Math.min(items.length <= 5 ? 40 : 33, Math.floor(availRowH / maxRowsInCol));
+                // 依實際每欄行數動態放大字體（9 部=5行可達 22px；14 部=7行達 20px），與第 1 頁同等清晰易讀
+                let fontSize;
+                if (isDouble) {
+                    if (maxRowsInCol <= 5) fontSize = isCompactWidth ? 20 : 22;
+                    else if (maxRowsInCol === 6) fontSize = isCompactWidth ? 19 : 21;
+                    else fontSize = isCompactWidth ? 18 : 20;
+                } else {
+                    fontSize = items.length <= 5 ? (isCompactWidth ? 23 : 25) : (isCompactWidth ? 20.5 : 22.5);
+                }
 
-                ctx.font = `600 ${fontSize}px "Noto Sans TC", "Inter", sans-serif`;
+                const rawStep = Math.floor(availRowH / maxRowsInCol);
+                const maxStepCap = isDouble ? (maxRowsInCol <= 5 ? 42 : 38) : (items.length <= 5 ? 44 : 36);
+                const rowStep = Math.min(maxStepCap, rawStep);
+
+                ctx.font = `700 ${fontSize}px "Noto Sans TC", "Inter", sans-serif`;
                 const maxNumW = items.reduce(
                     (m, _, i) => Math.max(m, ctx.measureText(`${offsetStart + i + 1}.`).width),
                     0
                 );
 
                 // 先量度整欄最大數字寬度，保持每列機身編號與右側升數之間有穩定呼吸空間
-                ctx.font = `700 ${fontSize}px "Noto Sans TC", "Inter", sans-serif`;
                 const maxQtyW = items.reduce(
                     (m, it) => Math.max(m, ctx.measureText(String(it.liters)).width),
                     ctx.measureText('999').width
@@ -2679,17 +2687,16 @@
                     const numStr = `${offsetStart + i + 1}.`;
                     const qtyStr = String(item.liters);
 
-                    ctx.font = `600 ${fontSize}px "Noto Sans TC", "Inter", sans-serif`;
+                    ctx.font = `700 ${fontSize}px "Noto Sans TC", "Inter", sans-serif`;
                     ctx.textAlign = 'right';
                     ctx.fillText(numStr, colX + maxNumW, rowY);
                     ctx.textAlign = 'left';
 
-                    const nameX = colX + maxNumW + 5;
-                    const nameMaxW = Math.max(40, colW - maxNumW - maxQtyW - 14);
+                    const nameX = colX + maxNumW + 4;
+                    const nameMaxW = Math.max(40, colW - maxNumW - maxQtyW - 10);
                     ctx.fillText(item.id, nameX, rowY, nameMaxW);
 
-                    // 標題已標示「數量(L)」，數字加粗靠右對齊，更清晰不凌亂
-                    ctx.font = `700 ${fontSize}px "Noto Sans TC", "Inter", sans-serif`;
+                    // 標題已標示「數量(L)」，數字加粗靠右對齊，更清晰易讀
                     ctx.textAlign = 'right';
                     ctx.fillText(qtyStr, colX + colW, rowY);
                     ctx.textAlign = 'left';
@@ -2698,9 +2705,9 @@
 
             if (isDouble) {
                 const leftCount = Math.ceil(chunk.length / 2);
-                const colGap = isCompactWidth ? 18 : 24;
+                const colGap = isCompactWidth ? 16 : 20;
                 const colW = (W - padX * 2 - colGap) / 2;
-                // 中間清晰垂直分隔線（左右各留 11px 空白，徹底隔開左右兩欄）
+                // 中間清晰垂直分隔線（左右各留約 9px 空白，徹底隔開左右兩欄）
                 const midX = Math.round(W / 2 - 1);
                 ctx.fillRect(midX, padTop, 1.5, footerLineY - padTop);
 
@@ -2710,7 +2717,7 @@
                 renderColumn(chunk, startIdx, padX, W - padX * 2);
             }
 
-            ctx.font = '600 14px "Noto Sans TC", "Inter", sans-serif';
+            ctx.font = '700 14px "Noto Sans TC", "Inter", sans-serif';
             ctx.textAlign = 'right';
             ctx.fillText(`第 ${pageNum} 頁 / 共 ${totalPages} 頁`, W - padX, footerY);
             ctx.textAlign = 'left';
@@ -2765,14 +2772,18 @@
                 const startIdx = (appState.previewPage - 2) * 14;
                 const chunk = data.records.slice(startIdx, startIdx + 14);
                 const isDouble = chunk.length > 7;
+                const rowsPerCol = isDouble ? Math.ceil(chunk.length / 2) : chunk.length;
+                const listSizeClass = isDouble
+                    ? (rowsPerCol <= 5 ? 'text-[12.5px] leading-snug space-y-1.5' : 'text-[11.5px] leading-tight space-y-1')
+                    : (rowsPerCol <= 5 ? 'text-[14.5px] leading-snug space-y-1.5' : 'text-[13.5px] leading-tight space-y-1');
                 const renderListHTML = (items, offset) => `
                     <div class="receipt-col min-w-0">
                         <div class="receipt-row receipt-heading"><span>機身編號</span><span>數量(L)</span></div>
-                        <div class="space-y-1 ${isDouble ? 'text-[10.5px] leading-tight' : 'text-[13px]'}">
+                        <div class="${listSizeClass} font-bold">
                             ${items.map((it, idx) => `
                                 <div class="receipt-row">
                                     <span class="flex items-baseline min-w-0">
-                                        <span class="inline-block ${isDouble ? 'w-[17px]' : 'w-[22px]'} text-right shrink-0 mr-1">${offset + idx + 1}.</span>
+                                        <span class="inline-block ${isDouble ? 'w-[19px]' : 'w-[24px]'} text-right shrink-0 mr-1">${offset + idx + 1}.</span>
                                         <span class="truncate">${escapeHtmlText(it.id)}</span>
                                     </span>
                                     <span class="shrink-0 font-bold tabular-nums">${escapeHtmlText(it.liters)}</span>
