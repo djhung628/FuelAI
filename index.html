@@ -240,7 +240,7 @@
             color: #111111;
             border-radius: 12px;
             border: 2px dashed #9ca3af;
-            padding: 12px 14px;
+            padding: 12px 16px;
             width: 100%;
             aspect-ratio: 60 / 38;
             display: flex;
@@ -296,9 +296,18 @@
 
         .receipt-detail-grid {
             display: grid;
-            gap: 10px;
+            gap: 0;
             flex: 1;
             min-height: 0;
+        }
+
+        .receipt-detail-grid.is-double > .receipt-col:first-child {
+            padding-right: 9px;
+            border-right: 1.5px solid #111111;
+        }
+
+        .receipt-detail-grid.is-double > .receipt-col:last-child {
+            padding-left: 9px;
         }
 
         .receipt-row {
@@ -313,8 +322,8 @@
         .receipt-row.receipt-heading {
             border-bottom: 1.5px solid #111111;
             padding-bottom: 2px;
-            margin-bottom: 3px;
-            font-size: 12px;
+            margin-bottom: 4px;
+            font-size: 11px;
             font-weight: 700;
         }
 
@@ -322,10 +331,12 @@
             display: flex;
             justify-content: flex-end;
             align-items: center;
-            font-size: 10.5px;
+            font-size: 10px;
             font-weight: 600;
             color: #111111;
-            margin-top: 2px;
+            margin-top: 3px;
+            padding-top: 2px;
+            border-top: 1px solid #111111;
         }
 
         .modal-backdrop {
@@ -466,7 +477,7 @@
                     <div>
                         <label class="field-label">快捷選擇機型</label>
                         <div class="grid grid-cols-3 gap-1.5">
-                            <button type="button" onclick="pickMachineType('發電機')" class="quick-chip">發電機</button>
+                            <button type="button" onclick="pickMachineType('電機')" class="quick-chip">電機</button>
                             <button type="button" onclick="pickMachineType('雞頭')" class="quick-chip">雞頭</button>
                             <button type="button" onclick="pickMachineType('風機')" class="quick-chip">風機</button>
                             <button type="button" onclick="pickMachineType('吊機')" class="quick-chip">吊機</button>
@@ -478,7 +489,7 @@
                     <div class="grid grid-cols-2 gap-2">
                         <div>
                             <label class="field-label">機身編號</label>
-                            <input id="machine-id-input" type="text" class="field-input" placeholder="如：發電機01" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+                            <input id="machine-id-input" type="text" class="field-input" placeholder="如：電機01" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
                         </div>
                         <div>
                             <label id="meter-label" class="field-label">實際入油量 (L)</label>
@@ -686,9 +697,9 @@
             <div>
                 <label class="field-label">藍牙傳輸速度</label>
                 <select id="setting-speed" class="field-input !py-2 !text-sm">
-                    <option value="fast">高速模式（推薦）</option>
-                    <option value="balanced" selected>平衡穩定</option>
-                    <option value="safe">超穩防斷行</option>
+                    <option value="fast">高速模式（較快）</option>
+                    <option value="balanced" selected>平衡穩定（推薦）</option>
+                    <option value="safe">超穩防斷行（多份首選）</option>
                 </select>
             </div>
             <div>
@@ -781,7 +792,7 @@
             'BMP': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '故宮博物館交通改善工程' },
             'BMS': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '火炭穗輝公營房屋' },
             'BMT': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '荃灣寶豐路427號住宅' },
-            'BMW': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '古洞29區' },
+            'BMW': { client: 'CST JV', contract: CHINA_STATE_CONTRACT, location: '古洞29區' },
             'BMX': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '港大明德村學生宿舍' },
             'ECD': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '尖沙咀天文台總部副樓' },
 
@@ -810,7 +821,7 @@
             'CEW': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '古洞北粉嶺公路改善工程' },
             'CEY': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '西貢公路工程' },
             'CEZ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '洪水橋淨水設施1期' },
-            'CFC': { client: 'HKERP 中建聯營', contract: CHINA_STATE_CONTRACT, location: 'I·PARK2 屯門曾咀' },
+            'CFC': { client: 'Hong Kong Energy Recovery Park', contract: CHINA_STATE_CONTRACT, location: 'I·PARK2 屯門曾咀' },
 
             // 中建國際醫療項目
             'BJZ': { client: '中國建築', contract: CHINA_STATE_CONTRACT, location: '啟德新急症醫院(Site B)' },
@@ -832,7 +843,11 @@
 
         function isChinaStateClient(name) {
             const s = String(name || '');
-            return s.includes('中國建築') || s.includes('中建聯營');
+            const upper = s.toUpperCase();
+            return s.includes('中國建築') ||
+                s.includes('中建聯營') ||
+                upper.includes('HONG KONG ENERGY RECOVERY PARK') ||
+                upper.includes('CST JV');
         }
 
         function formatProductDisplay(productKey, clientName) {
@@ -1017,15 +1032,23 @@
         }
 
         // ============================================================
-        // 3. 精臣 B3S 藍牙驅動 (自動識別新版 B1 / 舊版 D110)
+        // 3. 精臣 B3S 藍牙驅動 (自動識別新版 B1 / 舊版 D110，含多份防斷線優化)
         // ============================================================
         const NiimbotB3SDriver = {
             device: null,
             characteristic: null,
+            notifyCharacteristic: null,
+            notificationsEnabled: false,
             protocolMode: 'b1', // 'b1' (新版) | 'd110' (舊版)
             connected: false,
+            isPrinting: false,
             lastResponse: null,
+            lastPrintError: null,
             responseWaiter: null,
+            rxBuffer: [],
+            _waiterSeq: 0,
+            _boundOnNotify: null,
+            _boundOnDisconnect: null,
 
             buildPacket(cmd, payload = [], prefix = null) {
                 const len = payload.length;
@@ -1037,38 +1060,255 @@
                 return new Uint8Array(out);
             },
 
-            async writeRaw(bytes) {
-                if (!this.characteristic) throw new Error('尚未連接藍牙打印機');
-                if (this.characteristic.writeValueWithoutResponse) {
-                    await this.characteristic.writeValueWithoutResponse(bytes);
-                } else {
-                    await this.characteristic.writeValue(bytes);
+            isConnected() {
+                if (!this.connected || !this.characteristic) return false;
+                if (this.device && this.device.gatt && typeof this.device.gatt.connected === 'boolean') {
+                    return this.device.gatt.connected;
                 }
+                return true;
+            },
+
+            createPrintError(code) {
+                const codeMap = {
+                    1: '打印機上蓋未關緊',
+                    2: '標籤紙已用完或未偵測到紙卷',
+                    3: '打印機電量過低，請充電',
+                    4: '電池異常',
+                    5: '列印已被暫停或取消',
+                    6: '列印資料異常',
+                    7: '打印頭過熱，請稍候降溫再印',
+                    8: '出紙異常（請檢查是否卡紙）',
+                    9: '打印機忙碌中，請稍候再試',
+                    10: '未偵測到打印頭',
+                    11: '環境溫度過低',
+                    12: '打印頭未鎖緊',
+                    13: '紙卷已取出',
+                    14: '標籤紙類型異常'
+                };
+                const detail = codeMap[code] || `打印機異常（代碼 ${code}）`;
+                const err = new Error(`打印機回報錯誤：${detail}`);
+                err.printerErrorCode = code;
+                return err;
+            },
+
+            assertConnectedAndHealthy() {
+                if (this.lastPrintError) {
+                    throw this.lastPrintError;
+                }
+                if (!this.isConnected()) {
+                    this.connected = false;
+                    throw new Error('藍牙打印機連線已中斷，請確認打印機電量及距離後重新連線。');
+                }
+            },
+
+            _abortWaiter(err) {
+                if (this.responseWaiter) {
+                    const waiter = this.responseWaiter;
+                    this.responseWaiter = null;
+                    waiter.reject(err);
+                }
+            },
+
+            detachListeners() {
+                if (this.notifyCharacteristic && this._boundOnNotify) {
+                    try {
+                        this.notifyCharacteristic.removeEventListener('characteristicvaluechanged', this._boundOnNotify);
+                    } catch (_) {}
+                }
+                if (this.device && this._boundOnDisconnect) {
+                    try {
+                        this.device.removeEventListener('gattserverdisconnected', this._boundOnDisconnect);
+                    } catch (_) {}
+                }
+                this._boundOnNotify = null;
+                this._boundOnDisconnect = null;
+            },
+
+            getExpectedResponseMatcher(cmd, payload = []) {
+                if (cmd === 0x40) {
+                    const sub = payload[0] || 0;
+                    return (respCmd) => respCmd === (0x40 + sub) || (respCmd >= 0x41 && respCmd <= 0x4F);
+                }
+                const expectedMap = {
+                    0xC1: [0xC2, 0xC1],
+                    0x21: [0x31],
+                    0x23: [0x33],
+                    0x20: [0x30],
+                    0x01: [0x02],
+                    0x03: [0x04],
+                    0x13: [0x14],
+                    0x15: [0x16],
+                    0xA3: [0xB3],
+                    0xE3: [0xE4],
+                    0xF3: [0xF4]
+                };
+                const expected = expectedMap[cmd];
+                if (expected) {
+                    return (respCmd) => expected.includes(respCmd);
+                }
+                // 未知指令忽略常見主動推送封包 (0xD3 進度推播 / 心跳狀態)
+                const unsolicited = [0xD3, 0xDC, 0xDD, 0xDE, 0xDF];
+                return (respCmd) => !unsolicited.includes(respCmd);
+            },
+
+            async writeRaw(bytes, maxRetries = 3) {
+                let lastErr = null;
+                for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                    this.assertConnectedAndHealthy();
+                    try {
+                        const props = this.characteristic.properties || {};
+                        if (this.characteristic.writeValueWithoutResponse && props.writeWithoutResponse !== false) {
+                            await this.characteristic.writeValueWithoutResponse(bytes);
+                        } else if (this.characteristic.writeValueWithResponse && props.write !== false) {
+                            await this.characteristic.writeValueWithResponse(bytes);
+                        } else {
+                            await this.characteristic.writeValue(bytes);
+                        }
+                        return;
+                    } catch (err) {
+                        lastErr = err;
+                        if (!this.isConnected() || attempt >= maxRetries) {
+                            break;
+                        }
+                        // 短暫 GATT 通道忙碌時自動退避重試，避免多份傳輸突然中斷
+                        await this.sleep(60 * (attempt + 1) + attempt * 40);
+                    }
+                }
+                if (!this.isConnected()) {
+                    this.connected = false;
+                    throw new Error('藍牙打印機連線已中斷，請重新連線後再試。');
+                }
+                throw new Error(`藍牙傳送失敗：${lastErr?.message || '通道忙碌或已斷線'}`);
             },
 
             async sendAndWait(cmd, payload = [], timeoutMs = 1500, prefix = null) {
                 const pkt = this.buildPacket(cmd, payload, prefix);
-                const promise = new Promise((resolve) => {
-                    const timer = setTimeout(() => {
-                        this.responseWaiter = null;
+                if (!this.notificationsEnabled) {
+                    await this.writeRaw(pkt);
+                    await this.sleep(100);
+                    return null;
+                }
+
+                const matchCmd = this.getExpectedResponseMatcher(cmd, payload);
+                let settled = false;
+                let timer = null;
+                let waiter = null;
+
+                const promise = new Promise((resolve, reject) => {
+                    const cleanup = () => {
+                        if (timer) {
+                            clearTimeout(timer);
+                            timer = null;
+                        }
+                        if (this.responseWaiter && waiter && this.responseWaiter.id === waiter.id) {
+                            this.responseWaiter = null;
+                        }
+                    };
+                    waiter = {
+                        id: ++this._waiterSeq,
+                        match: matchCmd,
+                        resolve: (raw) => {
+                            if (settled) return;
+                            settled = true;
+                            cleanup();
+                            resolve(raw);
+                        },
+                        reject: (err) => {
+                            if (settled) return;
+                            settled = true;
+                            cleanup();
+                            reject(err);
+                        },
+                        cancel: () => {
+                            if (settled) return;
+                            settled = true;
+                            cleanup();
+                            resolve(null);
+                        }
+                    };
+                    timer = setTimeout(() => {
+                        if (settled) return;
+                        settled = true;
+                        cleanup();
                         resolve(null);
                     }, timeoutMs);
-                    this.responseWaiter = (data) => {
-                        clearTimeout(timer);
-                        this.responseWaiter = null;
-                        resolve(data);
-                    };
+                    this.responseWaiter = waiter;
                 });
-                await this.writeRaw(pkt);
+
+                try {
+                    await this.writeRaw(pkt);
+                } catch (err) {
+                    if (waiter) waiter.cancel();
+                    throw err;
+                }
                 return promise;
             },
 
-            handleNotification(event) {
-                const value = new Uint8Array(event.target.value.buffer);
-                this.lastResponse = value;
-                if (this.responseWaiter) {
-                    this.responseWaiter(value);
+            parseRxBuffer() {
+                const buf = this.rxBuffer;
+                while (buf.length >= 7) {
+                    // 尋找封包起頭 0x55 0x55
+                    if (buf[0] !== 0x55 || buf[1] !== 0x55) {
+                        buf.shift();
+                        continue;
+                    }
+                    const cmd = buf[2];
+                    const len = buf[3];
+                    if (len > 128) {
+                        buf.shift();
+                        continue;
+                    }
+                    const frameLen = len + 7; // 2(head) + 1(cmd) + 1(len) + len(payload) + 1(xor) + 2(tail)
+                    if (buf.length < frameLen) {
+                        break; // 等待後續分段資料
+                    }
+                    if (buf[frameLen - 2] !== 0xAA || buf[frameLen - 1] !== 0xAA) {
+                        buf.shift();
+                        continue;
+                    }
+                    let calcXor = cmd ^ len;
+                    for (let i = 0; i < len; i++) {
+                        calcXor ^= buf[4 + i];
+                    }
+                    if (calcXor !== buf[4 + len]) {
+                        buf.shift();
+                        continue;
+                    }
+
+                    const raw = new Uint8Array(buf.splice(0, frameLen));
+                    this.lastResponse = raw;
+
+                    // 打印機主動回報硬件錯誤 (0xDB)
+                    if (cmd === 0xDB && len >= 1 && raw[4] > 0) {
+                        const errObj = this.createPrintError(raw[4]);
+                        this.lastPrintError = errObj;
+                        this._abortWaiter(errObj);
+                        continue;
+                    }
+
+                    // 僅在指令碼吻合時才解除 sendAndWait，避免被 0xD3 等主動推播封包誤觸發
+                    if (this.responseWaiter && this.responseWaiter.match(cmd)) {
+                        const w = this.responseWaiter;
+                        this.responseWaiter = null;
+                        w.resolve(raw);
+                    }
                 }
+
+                if (buf.length > 512) {
+                    buf.splice(0, buf.length - 256);
+                }
+            },
+
+            handleNotification(event) {
+                const dv = event?.target?.value;
+                if (!dv) return;
+                const chunk = dv instanceof Uint8Array
+                    ? dv
+                    : new Uint8Array(dv.buffer, dv.byteOffset || 0, dv.byteLength);
+                for (let i = 0; i < chunk.length; i++) {
+                    this.rxBuffer.push(chunk[i]);
+                }
+                this.parseRxBuffer();
             },
 
             async connect() {
@@ -1082,6 +1322,11 @@
                     acceptAllDevices: true,
                     optionalServices: [serviceUUID, '49535343-fe7d-4ae5-8fa9-9fafd205e455']
                 });
+
+                this.detachListeners();
+                this.rxBuffer = [];
+                this.lastPrintError = null;
+                this.notificationsEnabled = false;
 
                 const server = await device.gatt.connect();
                 let service;
@@ -1097,13 +1342,25 @@
                     chars[0];
 
                 const notifyChar = chars.find(c => c.properties.notify) || this.characteristic;
+                this.notifyCharacteristic = notifyChar;
+                this._boundOnNotify = (e) => this.handleNotification(e);
                 try {
                     await notifyChar.startNotifications();
-                    notifyChar.addEventListener('characteristicvaluechanged', (e) => this.handleNotification(e));
-                } catch (_) {}
+                    notifyChar.addEventListener('characteristicvaluechanged', this._boundOnNotify);
+                    this.notificationsEnabled = true;
+                } catch (_) {
+                    this.notificationsEnabled = false;
+                }
 
                 this.device = device;
                 this.connected = true;
+
+                this._boundOnDisconnect = () => {
+                    this.connected = false;
+                    this._abortWaiter(new Error('藍牙打印機連線已中斷，請重新連線後再試。'));
+                    if (typeof updatePrinterUI === 'function') updatePrinterUI();
+                };
+                device.addEventListener('gattserverdisconnected', this._boundOnDisconnect);
 
                 // 握手並自動判斷新版 (B1) 或舊版 (D110)
                 await this.sendAndWait(0xC1, [0x01], 1200, 0x03);
@@ -1115,11 +1372,6 @@
                 }
                 const oldModels = [256, 260, 261, 512, 513];
                 this.protocolMode = oldModels.includes(modelId) ? 'd110' : 'b1';
-
-                device.addEventListener('gattserverdisconnected', () => {
-                    this.connected = false;
-                    updatePrinterUI();
-                });
 
                 return {
                     name: device.name || 'NIIMBOT B3S',
@@ -1156,96 +1408,274 @@
                 return new Promise(r => setTimeout(r, ms));
             },
 
+            async waitForPageFinished(expectedPageNum, timing) {
+                const startTime = Date.now();
+                const minPhysicalWaitMs = timing.minPageWait || 1100;
+                const fallbackWaitMs = timing.fallbackWait || 2000;
+                const maxWaitMs = timing.maxPageWait || 12000;
+
+                // 先稍候讓打印機開始熱敏出紙並刷新內部狀態，避免讀到上一張殘留的 100/100
+                await this.sleep(320);
+
+                if (!this.notificationsEnabled) {
+                    const remain = Math.max(0, fallbackWaitMs - (Date.now() - startTime));
+                    if (remain > 0) await this.sleep(remain);
+                    return { mode: 'fallback-no-notify' };
+                }
+
+                let sawSub100 = false;
+                let consecutiveNulls = 0;
+                let stableDoneCount = 0;
+                let printDoneSince = 0;
+                let lastFeedProg = -1;
+
+                while (Date.now() - startTime < maxWaitMs) {
+                    this.assertConnectedAndHealthy();
+                    const resp = await this.sendAndWait(0xA3, [0x01], 650);
+                    this.assertConnectedAndHealthy();
+
+                    if (!resp || resp.length < 11) {
+                        consecutiveNulls++;
+                        if (consecutiveNulls >= 2) {
+                            // 若此韌體不回覆 0xA3，改用安全物理等紙時間，避免掛起或爆緩存
+                            const remain = Math.max(0, fallbackWaitMs - (Date.now() - startTime));
+                            if (remain > 0) await this.sleep(remain);
+                            return { mode: 'fallback-no-status' };
+                        }
+                        await this.sleep(220);
+                        continue;
+                    }
+
+                    consecutiveNulls = 0;
+                    const payloadLen = resp[3];
+                    if (payloadLen >= 4) {
+                        const curPage = (resp[4] << 8) | resp[5];
+                        const printProg = resp[6];
+                        const feedProg = resp[7];
+                        const elapsed = Date.now() - startTime;
+
+                        if (printProg < 100 || feedProg < 100) {
+                            sawSub100 = true;
+                            stableDoneCount = 0;
+                        }
+
+                        const exactPageReached = curPage >= expectedPageNum;
+                        if (printProg >= 100 && feedProg >= 100) {
+                            if (exactPageReached) {
+                                if (sawSub100) {
+                                    return { mode: 'status-confirmed', curPage, printProg, feedProg, elapsed };
+                                }
+                                if (elapsed >= minPhysicalWaitMs) {
+                                    stableDoneCount++;
+                                    if (stableDoneCount >= 2) {
+                                        return { mode: 'status-confirmed', curPage, printProg, feedProg, elapsed };
+                                    }
+                                }
+                            } else if (sawSub100) {
+                                // 兼容部分韌體每頁重設 curPage 為 0 或 1：已觀測到進度推進並回到 100/100，二次確認即完成
+                                stableDoneCount++;
+                                if (stableDoneCount >= 2) {
+                                    return { mode: 'status-confirmed-reset-idx', curPage, printProg, feedProg, elapsed };
+                                }
+                            } else if (elapsed >= fallbackWaitMs + 500) {
+                                return { mode: 'status-settled-fallback', curPage, printProg, feedProg, elapsed };
+                            }
+                        } else if (printProg >= 100 && (exactPageReached || sawSub100)) {
+                            // 兼容少數只回報 printProg、不更新 feedProg 的韌體
+                            if (printDoneSince === 0 || feedProg !== lastFeedProg) {
+                                printDoneSince = Date.now();
+                                lastFeedProg = feedProg;
+                            } else if (Date.now() - printDoneSince >= 2200) {
+                                return { mode: 'print-prog-settled', curPage, printProg, feedProg, elapsed };
+                            }
+                        } else {
+                            printDoneSince = 0;
+                        }
+                    }
+
+                    await this.sleep(250);
+                }
+
+                this.assertConnectedAndHealthy();
+                return { mode: 'timeout-continue', elapsed: Date.now() - startTime };
+            },
+
+            async finishPrintSession() {
+                for (let attempt = 0; attempt < 4; attempt++) {
+                    this.assertConnectedAndHealthy();
+                    const resp = await this.sendAndWait(0xF3, [0x01], 2000);
+                    // 若 0xF4 回覆 0x00 代表打印機仍在出紙收尾，稍候重試 0xF3，防止提早截斷最後一張
+                    if (!resp || resp.length < 8 || resp[4] !== 0x00) {
+                        return true;
+                    }
+                    await this.sleep(450);
+                }
+                return true;
+            },
+
             async printBatch(canvases, copies, density, speedMode, printOrder, onProgress) {
+                if (this.isPrinting) {
+                    throw new Error('打印機正在列印中，請等待目前批次完成。');
+                }
+                this.assertConnectedAndHealthy();
+
                 const delayMap = {
-                    fast: { empty: 1, data: 5, flush: 120 },
-                    balanced: { empty: 2, data: 8, flush: 180 },
-                    safe: { empty: 4, data: 12, flush: 260 }
+                    fast: {
+                        empty: 2, data: 6, burstRows: 24, burstPause: 25,
+                        flush: 160, pageGap: 200, copyPause: 750,
+                        minPageWait: 1000, fallbackWait: 1700, maxPageWait: 12000
+                    },
+                    balanced: {
+                        empty: 3, data: 9, burstRows: 20, burstPause: 35,
+                        flush: 220, pageGap: 250, copyPause: 950,
+                        minPageWait: 1150, fallbackWait: 2000, maxPageWait: 12000
+                    },
+                    safe: {
+                        empty: 5, data: 14, burstRows: 16, burstPause: 50,
+                        flush: 300, pageGap: 320, copyPause: 1200,
+                        minPageWait: 1300, fallbackWait: 2400, maxPageWait: 14000
+                    }
                 };
                 const timing = delayMap[speedMode] || delayMap.balanced;
 
                 // 預先編碼每一頁
                 const encodedPages = canvases.map(c => this.convertCanvasToRows(c));
-                const sequence = [];
+                const totalCopies = Math.max(1, Number(copies) || 1);
+                const totalLabels = encodedPages.length * totalCopies;
 
+                // 依每份拆成獨立列印工作階段 (PrintStart..PrintEnd)，讓 B3S 每份印完徹底清空緩衝區
+                const sessions = [];
                 if (printOrder === 'grouped') {
                     for (let p = 0; p < encodedPages.length; p++) {
-                        for (let c = 0; c < copies; c++) {
-                            sequence.push({ pageIdx: p, copyIdx: c, page: encodedPages[p] });
+                        for (let c = 0; c < totalCopies; c++) {
+                            sessions.push({
+                                copyIdx: c,
+                                items: [{ pageIdx: p, copyIdx: c, page: encodedPages[p] }]
+                            });
                         }
                     }
                 } else {
-                    for (let c = 0; c < copies; c++) {
+                    for (let c = 0; c < totalCopies; c++) {
+                        const items = [];
                         for (let p = 0; p < encodedPages.length; p++) {
-                            sequence.push({ pageIdx: p, copyIdx: c, page: encodedPages[p] });
+                            items.push({ pageIdx: p, copyIdx: c, page: encodedPages[p] });
                         }
+                        sessions.push({ copyIdx: c, items });
                     }
                 }
 
-                await this.sendAndWait(0x21, [Number(density) || 3], 1000);
-                await this.sendAndWait(0x23, [0x01], 1000);
+                this.isPrinting = true;
+                this.lastPrintError = null;
+                this.rxBuffer = [];
 
-                if (this.protocolMode === 'd110') {
-                    await this.sendAndWait(0x01, [0x01], 1200);
-                } else {
-                    const totalPages = sequence.length;
-                    await this.sendAndWait(0x01, [(totalPages >> 8) & 0xFF, totalPages & 0xFF, 0, 0, 0, 0, 0], 1200);
-                }
+                let completedCopies = 0;
+                let completedLabels = 0;
 
-                for (let i = 0; i < sequence.length; i++) {
-                    const item = sequence[i];
-                    if (onProgress) onProgress(item.copyIdx + 1, copies, item.pageIdx + 1, encodedPages.length);
+                try {
+                    for (let sIdx = 0; sIdx < sessions.length; sIdx++) {
+                        const session = sessions[sIdx];
+                        const items = session.items;
+                        this.lastPrintError = null;
+                        this.rxBuffer = [];
+                        this.assertConnectedAndHealthy();
 
-                    const { width, height, rows } = item.page;
+                        await this.sendAndWait(0x21, [Number(density) || 3], 1000);
+                        await this.sendAndWait(0x23, [0x01], 1000);
 
-                    if (this.protocolMode === 'd110') {
-                        await this.sendAndWait(0x20, [0x01], 800);
-                        await this.sendAndWait(0x03, [0x01], 800);
-                        await this.sendAndWait(0x13, [(height >> 8) & 0xFF, height & 0xFF, (width >> 8) & 0xFF, width & 0xFF], 800);
-                        await this.sendAndWait(0x15, [0x00, 0x01], 800);
-                    } else {
-                        await this.sendAndWait(0x03, [0x01], 800);
-                        await this.sendAndWait(0x13, [
-                            (height >> 8) & 0xFF, height & 0xFF,
-                            (width >> 8) & 0xFF, width & 0xFF,
-                            0x00, 0x01
-                        ], 800);
-                    }
-
-                    let y = 0;
-                    let sentCount = 0;
-                    while (y < rows.length) {
-                        if (rows[y].isEmpty) {
-                            let run = 1;
-                            while (y + run < rows.length && rows[y + run].isEmpty && run < 255) run++;
-                            const pkt = this.buildPacket(0x84, [(y >> 8) & 0xFF, y & 0xFF, run]);
-                            await this.writeRaw(pkt);
-                            await this.sleep(timing.empty);
-                            y += run;
+                        if (this.protocolMode === 'd110') {
+                            await this.sendAndWait(0x01, [0x01], 1200);
                         } else {
-                            const r = rows[y];
-                            const payload = [
-                                (y >> 8) & 0xFF, y & 0xFF,
-                                0, 0, 0,
-                                0x01,
-                                ...r.data
-                            ];
-                            await this.writeRaw(this.buildPacket(0x85, payload));
-                            await this.sleep(timing.data);
-                            y++;
+                            const sessionPages = items.length;
+                            await this.sendAndWait(0x01, [(sessionPages >> 8) & 0xFF, sessionPages & 0xFF, 0, 0, 0, 0, 0], 1200);
                         }
-                        sentCount++;
-                        if (sentCount % 40 === 0) await this.sleep(20);
-                    }
 
-                    await this.sleep(timing.flush);
-                    await this.sendAndWait(0xE3, [0x01], 5000);
-                    if (i < sequence.length - 1) {
-                        await this.sleep(this.protocolMode === 'd110' ? 450 : 250);
+                        for (let i = 0; i < items.length; i++) {
+                            const item = items[i];
+                            this.assertConnectedAndHealthy();
+                            if (onProgress) {
+                                onProgress(item.copyIdx + 1, totalCopies, item.pageIdx + 1, encodedPages.length, 'sending');
+                            }
+
+                            const { width, height, rows } = item.page;
+
+                            if (this.protocolMode === 'd110') {
+                                await this.sendAndWait(0x20, [0x01], 800);
+                                await this.sendAndWait(0x03, [0x01], 800);
+                                await this.sendAndWait(0x13, [(height >> 8) & 0xFF, height & 0xFF, (width >> 8) & 0xFF, width & 0xFF], 800);
+                                await this.sendAndWait(0x15, [0x00, 0x01], 800);
+                            } else {
+                                await this.sendAndWait(0x03, [0x01], 800);
+                                await this.sendAndWait(0x13, [
+                                    (height >> 8) & 0xFF, height & 0xFF,
+                                    (width >> 8) & 0xFF, width & 0xFF,
+                                    0x00, 0x01
+                                ], 800);
+                            }
+
+                            let y = 0;
+                            let sentCount = 0;
+                            while (y < rows.length) {
+                                this.assertConnectedAndHealthy();
+                                if (rows[y].isEmpty) {
+                                    let run = 1;
+                                    while (y + run < rows.length && rows[y + run].isEmpty && run < 255) run++;
+                                    const pkt = this.buildPacket(0x84, [(y >> 8) & 0xFF, y & 0xFF, run]);
+                                    await this.writeRaw(pkt);
+                                    await this.sleep(timing.empty);
+                                    y += run;
+                                } else {
+                                    const r = rows[y];
+                                    const payload = [
+                                        (y >> 8) & 0xFF, y & 0xFF,
+                                        0, 0, 0,
+                                        0x01,
+                                        ...r.data
+                                    ];
+                                    await this.writeRaw(this.buildPacket(0x85, payload));
+                                    await this.sleep(timing.data);
+                                    y++;
+                                }
+                                sentCount++;
+                                if (sentCount % timing.burstRows === 0) {
+                                    await this.sleep(timing.burstPause);
+                                }
+                            }
+
+                            await this.sleep(timing.flush);
+                            await this.sendAndWait(0xE3, [0x01], 5000);
+
+                            if (onProgress) {
+                                onProgress(item.copyIdx + 1, totalCopies, item.pageIdx + 1, encodedPages.length, 'waiting');
+                            }
+                            await this.waitForPageFinished(i + 1, timing);
+
+                            completedLabels++;
+                            if (i < items.length - 1) {
+                                await this.sleep(timing.pageGap);
+                            }
+                        }
+
+                        await this.finishPrintSession();
+                        if (printOrder !== 'grouped') {
+                            completedCopies++;
+                        }
+
+                        if (sIdx < sessions.length - 1) {
+                            if (onProgress && printOrder !== 'grouped') {
+                                onProgress(session.copyIdx + 1, totalCopies, encodedPages.length, encodedPages.length, 'cooldown');
+                            }
+                            await this.sleep(timing.copyPause);
+                        }
                     }
+                } catch (err) {
+                    err.completedCopies = completedCopies;
+                    err.completedLabels = completedLabels;
+                    err.totalLabels = totalLabels;
+                    err.printOrder = printOrder;
+                    throw err;
+                } finally {
+                    this.isPrinting = false;
                 }
-
-                await this.sendAndWait(0xF3, [0x01], 2000);
             }
         };
 
@@ -2118,7 +2548,7 @@
             ctx.fillStyle = '#000000';
             ctx.textBaseline = 'top';
 
-            const padX = 14;
+            const padX = W >= 460 ? 18 : 15;
             const totalPages = getTotalPages(data.records.length);
             const labelW = 92;
             const colonX = padX + labelW;
@@ -2200,34 +2630,66 @@
             const startIdx = (pageNum - 2) * 14;
             const chunk = data.records.slice(startIdx, startIdx + 14);
             const isDouble = chunk.length > 7;
-            const padX = isDouble ? 10 : 14;
+            const isCompactWidth = W < 460;
+
+            // 左右安全留白（22px ≈ 2.75mm），避免熱感紙進紙偏移造成兩邊貼邊或截字
+            const padX = isCompactWidth ? 18 : 22;
+            const padTop = 14;
+            const headerFontSize = isDouble ? (isCompactWidth ? 15 : 16) : 19;
+            const headerLineY = padTop + (isDouble ? 22 : 25);
+            const footerLineY = H - 32;
+            const footerY = H - 25;
+            const rowStartY = headerLineY + 9;
+            const maxRowsInCol = isDouble ? 7 : Math.max(1, chunk.length);
+            const availRowH = footerLineY - 4 - rowStartY;
+
+            // 全寬標題底線與底部頁碼分隔線，形成整齊清爽的表格式版面
+            ctx.fillRect(padX, headerLineY, W - padX * 2, 2);
+            ctx.fillRect(padX, footerLineY, W - padX * 2, 1);
 
             const renderColumn = (items, offsetStart, colX, colW) => {
-                ctx.font = isDouble ? '700 18px "Noto Sans TC", "Inter", sans-serif' : '700 20px "Noto Sans TC", "Inter", sans-serif';
-                ctx.fillText('機身編號', colX, 10);
+                ctx.font = `700 ${headerFontSize}px "Noto Sans TC", "Inter", sans-serif`;
+                ctx.fillText('機身編號', colX, padTop);
                 ctx.textAlign = 'right';
-                ctx.fillText('數量(L)', colX + colW, 10);
+                ctx.fillText('數量(L)', colX + colW, padTop);
                 ctx.textAlign = 'left';
-                ctx.fillRect(colX, 34, colW, 2);
 
-                const fontSize = isDouble ? 21 : (items.length <= 5 ? 25 : 22);
-                const rowStep = isDouble ? 33 : (items.length <= 5 ? 40 : 34);
+                const fontSize = isDouble
+                    ? (isCompactWidth ? 15.5 : 17)
+                    : (items.length <= 5 ? 23 : 20);
+                const rowStep = isDouble
+                    ? Math.floor(availRowH / maxRowsInCol)
+                    : Math.min(items.length <= 5 ? 40 : 33, Math.floor(availRowH / maxRowsInCol));
+
                 ctx.font = `600 ${fontSize}px "Noto Sans TC", "Inter", sans-serif`;
+                const maxNumW = items.reduce(
+                    (m, _, i) => Math.max(m, ctx.measureText(`${offsetStart + i + 1}.`).width),
+                    0
+                );
 
-                const maxNumW = items.reduce((m, _, i) => Math.max(m, ctx.measureText(`${offsetStart + i + 1}.`).width), 0);
+                // 先量度整欄最大數字寬度，保持每列機身編號與右側升數之間有穩定呼吸空間
+                ctx.font = `700 ${fontSize}px "Noto Sans TC", "Inter", sans-serif`;
+                const maxQtyW = items.reduce(
+                    (m, it) => Math.max(m, ctx.measureText(String(it.liters)).width),
+                    ctx.measureText('999').width
+                );
+
                 items.forEach((item, i) => {
-                    const rowY = 42 + i * rowStep;
+                    const rowY = rowStartY + i * rowStep;
                     const numStr = `${offsetStart + i + 1}.`;
+                    const qtyStr = String(item.liters);
+
+                    ctx.font = `600 ${fontSize}px "Noto Sans TC", "Inter", sans-serif`;
                     ctx.textAlign = 'right';
                     ctx.fillText(numStr, colX + maxNumW, rowY);
                     ctx.textAlign = 'left';
 
-                    const qtyStr = `${item.liters}L`;
-                    const qtyW = ctx.measureText(qtyStr).width;
                     const nameX = colX + maxNumW + 5;
-                    const nameMaxW = Math.max(40, colW - maxNumW - qtyW - 10);
-
+                    const nameMaxW = Math.max(40, colW - maxNumW - maxQtyW - 14);
                     ctx.fillText(item.id, nameX, rowY, nameMaxW);
+
+                    // 標題已標示「數量(L)」，數字加粗靠右對齊，更清晰不凌亂
+                    ctx.font = `700 ${fontSize}px "Noto Sans TC", "Inter", sans-serif`;
                     ctx.textAlign = 'right';
                     ctx.fillText(qtyStr, colX + colW, rowY);
                     ctx.textAlign = 'left';
@@ -2236,17 +2698,21 @@
 
             if (isDouble) {
                 const leftCount = Math.ceil(chunk.length / 2);
-                const colGap = 14;
+                const colGap = isCompactWidth ? 18 : 24;
                 const colW = (W - padX * 2 - colGap) / 2;
+                // 中間清晰垂直分隔線（左右各留 11px 空白，徹底隔開左右兩欄）
+                const midX = Math.round(W / 2 - 1);
+                ctx.fillRect(midX, padTop, 1.5, footerLineY - padTop);
+
                 renderColumn(chunk.slice(0, leftCount), startIdx, padX, colW);
                 renderColumn(chunk.slice(leftCount), startIdx + leftCount, padX + colW + colGap, colW);
             } else {
                 renderColumn(chunk, startIdx, padX, W - padX * 2);
             }
 
-            ctx.font = '600 15px "Noto Sans TC", "Inter", sans-serif';
+            ctx.font = '600 14px "Noto Sans TC", "Inter", sans-serif';
             ctx.textAlign = 'right';
-            ctx.fillText(`第 ${pageNum} 頁 / 共 ${totalPages} 頁`, W - padX, H - 23);
+            ctx.fillText(`第 ${pageNum} 頁 / 共 ${totalPages} 頁`, W - padX, footerY);
             ctx.textAlign = 'left';
             return canvas;
         }
@@ -2300,16 +2766,16 @@
                 const chunk = data.records.slice(startIdx, startIdx + 14);
                 const isDouble = chunk.length > 7;
                 const renderListHTML = (items, offset) => `
-                    <div class="min-w-0">
+                    <div class="receipt-col min-w-0">
                         <div class="receipt-row receipt-heading"><span>機身編號</span><span>數量(L)</span></div>
-                        <div class="space-y-0.5 ${isDouble ? 'text-[11px]' : 'text-[13px]'}">
+                        <div class="space-y-1 ${isDouble ? 'text-[10.5px] leading-tight' : 'text-[13px]'}">
                             ${items.map((it, idx) => `
                                 <div class="receipt-row">
                                     <span class="flex items-baseline min-w-0">
-                                        <span class="inline-block ${isDouble ? 'w-[18px]' : 'w-[22px]'} text-right shrink-0 mr-1">${offset + idx + 1}.</span>
+                                        <span class="inline-block ${isDouble ? 'w-[17px]' : 'w-[22px]'} text-right shrink-0 mr-1">${offset + idx + 1}.</span>
                                         <span class="truncate">${escapeHtmlText(it.id)}</span>
                                     </span>
-                                    <span class="shrink-0">${escapeHtmlText(it.liters)}L</span>
+                                    <span class="shrink-0 font-bold tabular-nums">${escapeHtmlText(it.liters)}</span>
                                 </div>
                             `).join('')}
                         </div>
@@ -2318,7 +2784,7 @@
                 let gridHTML = '';
                 if (isDouble) {
                     const leftCount = Math.ceil(chunk.length / 2);
-                    gridHTML = `<div class="receipt-detail-grid grid-cols-2">${renderListHTML(chunk.slice(0, leftCount), startIdx)}${renderListHTML(chunk.slice(leftCount), startIdx + leftCount)}</div>`;
+                    gridHTML = `<div class="receipt-detail-grid is-double grid-cols-2">${renderListHTML(chunk.slice(0, leftCount), startIdx)}${renderListHTML(chunk.slice(leftCount), startIdx + leftCount)}</div>`;
                 } else {
                     gridHTML = `<div class="receipt-detail-grid grid-cols-1">${renderListHTML(chunk, startIdx)}</div>`;
                 }
@@ -2358,7 +2824,7 @@
             const bar = document.getElementById('printer-connected-bar');
             const status = document.getElementById('header-status');
 
-            if (NiimbotB3SDriver.connected) {
+            if (NiimbotB3SDriver.isConnected()) {
                 connectBtn.classList.add('hidden');
                 printBtn.classList.remove('hidden');
                 bar.classList.remove('hidden');
@@ -2374,25 +2840,30 @@
             }
         }
 
-        async function connectPrinter() {
+        async function connectPrinter(suggestedCopies = null) {
             try {
                 const info = await NiimbotB3SDriver.connect();
                 updatePrinterUI();
                 const modeLabel = info.protocolMode === 'd110' ? '舊版 D110' : '新版 B1';
+                const printLabel = suggestedCopies ? `補印剩餘 ${suggestedCopies} 份` : '立即列印';
                 showModal('連線成功', `已連接 ${info.name}\n系統自動識別為 ${modeLabel} 協議，可以直接開始列印。`, [
                     { text: '稍後列印', className: 'btn-secondary' },
-                    { text: '立即列印', className: 'btn-primary', onClick: () => printReceipt() }
+                    { text: printLabel, className: 'btn-primary', onClick: () => printReceipt(suggestedCopies) }
                 ]);
             } catch (err) {
                 showModal('連線失敗', err.message || '找不到打印機，請確認打印機已開機及藍牙已開啟。');
             }
         }
 
-        async function printReceipt() {
-            if (!NiimbotB3SDriver.connected) {
-                await connectPrinter();
+        async function printReceipt(overrideCopies = null) {
+            const copiesToPrint = Math.max(1, Number(overrideCopies || appState.copies) || 1);
+            if (!NiimbotB3SDriver.isConnected()) {
+                updatePrinterUI();
+                await connectPrinter(overrideCopies);
                 return;
             }
+            if (NiimbotB3SDriver.isPrinting) return;
+
             const printBtn = document.getElementById('btn-print-now');
             const data = getActivePrintData();
             const totalPages = getTotalPages(data.records.length);
@@ -2401,22 +2872,80 @@
                 canvases.push(p === 1 ? renderSummaryPageToCanvas(1) : renderDetailPageToCanvas(p, 1));
             }
 
+            // 列印期間請求螢幕常亮，防止印多份時手機自動鎖屏導致藍牙中斷
+            let wakeLock = null;
+            try {
+                if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                }
+            } catch (_) {}
+
             try {
                 printBtn.disabled = true;
                 await NiimbotB3SDriver.printBatch(
                     canvases,
-                    appState.copies,
+                    copiesToPrint,
                     appState.density,
                     appState.speedMode,
                     appState.printOrder,
-                    (copyIdx, totalCopies, pageIdx, totalP) => {
-                        printBtn.textContent = `列印中：第 ${copyIdx}/${totalCopies} 份 · 第 ${pageIdx}/${totalP} 頁...`;
+                    (copyIdx, totalCopies, pageIdx, totalP, stage) => {
+                        if (stage === 'waiting') {
+                            printBtn.textContent = `列印中：第 ${copyIdx}/${totalCopies} 份 · 第 ${pageIdx}/${totalP} 頁（等待出紙）...`;
+                        } else if (stage === 'cooldown') {
+                            printBtn.textContent = `已完成第 ${copyIdx}/${totalCopies} 份，緩衝準備下一份...`;
+                        } else {
+                            printBtn.textContent = `列印中：第 ${copyIdx}/${totalCopies} 份 · 第 ${pageIdx}/${totalP} 頁...`;
+                        }
                     }
                 );
-                showModal('列印完成', `已成功列印 ${appState.copies} 份標籤（共 ${appState.copies * totalPages} 張）。`);
+                showModal('列印完成', `已成功列印 ${copiesToPrint} 份標籤（共 ${copiesToPrint * totalPages} 張）。`);
             } catch (err) {
-                showModal('列印失敗', err.message || '藍牙傳輸中斷，請重新連線後再試。');
+                updatePrinterUI();
+                const completedCopies = Number(err?.completedCopies || 0);
+                const completedLabels = Number(err?.completedLabels || 0);
+                const totalLabels = Number(err?.totalLabels || (copiesToPrint * totalPages));
+                const remainingCopies = appState.printOrder !== 'grouped' ? (copiesToPrint - completedCopies) : 0;
+
+                let msg = err.message || '藍牙傳輸中斷，請重新連線後再試。';
+                const buttons = [{ text: '關閉', className: 'btn-secondary' }];
+
+                if (completedCopies > 0 && remainingCopies > 0) {
+                    msg = `已完成前 ${completedCopies}/${copiesToPrint} 份，第 ${completedCopies + 1} 份中斷：\n${msg}`;
+                    if (NiimbotB3SDriver.isConnected()) {
+                        buttons.push({
+                            text: `補印剩餘 ${remainingCopies} 份`,
+                            className: 'btn-primary',
+                            onClick: () => printReceipt(remainingCopies)
+                        });
+                    } else {
+                        buttons.push({
+                            text: `重連並補印 ${remainingCopies} 份`,
+                            className: 'btn-primary',
+                            onClick: () => connectPrinter(remainingCopies)
+                        });
+                    }
+                } else if (completedLabels > 0 && completedLabels < totalLabels) {
+                    msg = `已印出 ${completedLabels}/${totalLabels} 張標籤後中斷：\n${msg}`;
+                    if (!NiimbotB3SDriver.isConnected()) {
+                        buttons.push({
+                            text: '重新連線',
+                            className: 'btn-primary',
+                            onClick: () => connectPrinter()
+                        });
+                    }
+                } else if (!NiimbotB3SDriver.isConnected()) {
+                    buttons.push({
+                        text: '重新連線',
+                        className: 'btn-primary',
+                        onClick: () => connectPrinter(overrideCopies)
+                    });
+                }
+
+                showModal('列印中斷', msg, buttons);
             } finally {
+                if (wakeLock) {
+                    try { await wakeLock.release(); } catch (_) {}
+                }
                 printBtn.disabled = false;
                 printBtn.textContent = '🖨️ 立即列印';
             }
